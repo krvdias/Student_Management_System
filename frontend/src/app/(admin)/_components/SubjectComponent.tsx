@@ -105,7 +105,11 @@ function SubjectComponent() {
       setIsSubmitting(true);
   
       try {
-          const response = await addSubject(formData);
+          const dataWithUser = {
+              ...formData,
+              user_id: getUserId()
+          };
+          const response = await addSubject(dataWithUser);
           if (response.data.success) {
               toast.success('Subject added successfully');
               handleCancel();

@@ -121,7 +121,11 @@ function FeesComponent() {
       setIsSubmitting(true);
   
       try {
-          const response = await addFees(formData);
+          const dataWithUser = {
+              ...formData,
+              user_id: getUserId()
+          };
+          const response = await addFees(dataWithUser);
           if (response.data.success) {
               toast.success('Fees added successfully');
               handleCancel();

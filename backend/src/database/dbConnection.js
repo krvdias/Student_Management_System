@@ -9,6 +9,7 @@ const sequelize = new Sequelize(
     {
         dialect: 'mysql',
         host: process.env.MAIN_DB_HOST,
+        port: process.env.MAIN_DB_PORT || 3306,
         pool: {
             min: parseInt(process.env.DB_POOL_MIN) || 1,
             max: parseInt(process.env.DB_POOL_MAX) || 10

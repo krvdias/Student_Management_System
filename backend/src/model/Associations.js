@@ -28,6 +28,6 @@ Students.hasMany(Avarage, { foreignKey: "student", as: "avarageStudent"});
 
 Class.hasOne(Fees, { foreignKey: "class", as: "feesClass"});
 Teachers.hasOne(Class, { foreignKey: "teacher", as: "teacherClass"});
-Students.hasOne(StudentFees, { foreignKey: "student", as: "feesTStudent"});
+Students.hasMany(StudentFees, { foreignKey: "student", as: "feesTStudent"});
 
 module.exports = {Students, Teachers, Class, Subjects, Marks, GPA, Avarage, Fees, StudentFees};

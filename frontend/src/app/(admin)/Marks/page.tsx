@@ -90,6 +90,13 @@ function Page() {
           toast.success(response.data.message || 'mark created successfully');
           fetchMarks();
           setIsAddMode(false);
+          setFormData({
+            user_id: getUserId() || '',
+            registerNo: "",
+            term: "",
+            subject: null,
+            marks: ""
+          });
         } else {
           toast.error(response.data.message || 'Failed to create mark');
         } 

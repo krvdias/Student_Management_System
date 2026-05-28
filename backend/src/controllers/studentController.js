@@ -13,15 +13,19 @@ const studentController = {
 
     async addStudent(req, res) {
         try {
-            const {firstName, lastName, dateOfBirth, address, gender, gardian, religion, mobile, thiredOrUpper, teacherChild, registerNo, addmissionDate, classes, leaveDate, user_id } = req.body;
+            const { firstName, lastName, dateOfBirth, address, gender, gardian, religion, mobile, thiredOrUpper, teacherChild, registerNo, addmissionDate, classes, leaveDate, user_id } = req.body;
 
-            if (!firstName || !lastName || !dateOfBirth || !address || !gender || !gardian || !religion || !mobile  || !registerNo || !addmissionDate || !classes ) {
+            if (!firstName || !lastName || !dateOfBirth || !address || !gender || !gardian || !religion || !mobile || !registerNo || !addmissionDate || !classes) {
                 return res.status(400).json({ message: "All fields are required." });
+            }
+
+            if (!user_id) {
+                return res.status(401).json({ message: "User session not found. Please log in again." });
             }
 
             const trimmedMobile = formatMobileNumber(mobile);
 
-            const existingStudent = await Students.findOne({ where: { register_no: registerNo} });
+            const existingStudent = await Students.findOne({ where: { register_no: registerNo } });
             if (existingStudent) {
                 return res.status(409).json({ message: `Register number already existing` });
             }
@@ -49,14 +53,14 @@ const studentController = {
             }
 
             if (admission > currentDate) {
-                return res.status(400).json({ 
-                    message: "Admission date cannot be in the future" 
+                return res.status(400).json({
+                    message: "Admission date cannot be in the future"
                 });
             }
 
             if (leveDate > currentDate) {
-                return res.status(400).json({ 
-                    message: "Leave date cannot be in the future" 
+                return res.status(400).json({
+                    message: "Leave date cannot be in the future"
                 });
             } else if (leveDate <= currentDate) {
                 leaveDateValue = leaveDate;
@@ -100,9 +104,9 @@ const studentController = {
     async fetchStudents(req, res) {
         try {
             const { searchTerm, classId } = req.body;
-            
+
             let whereCondition = {};
-            
+
             if (searchTerm && searchTerm.trim() !== "") {
                 whereCondition = {
                     [Op.or]: [
@@ -125,8 +129,8 @@ const studentController = {
                 where: whereCondition,
                 include: [{
                     model: Class,
-                    as: 'classStudent',  
-                    attributes: ['id', 'name', 'year'] 
+                    as: 'classStudent',
+                    attributes: ['id', 'name', 'year']
                 }],
                 order: [['createdAt', 'DESC']] // Optional: order by creation date
             });
@@ -146,10 +150,10 @@ const studentController = {
 
         } catch (error) {
             console.error('Error fetching students:', error);
-            res.status(500).json({ 
+            res.status(500).json({
                 success: false,
                 message: 'Internal server error',
-                error: error.message 
+                error: error.message
             });
         }
     },
@@ -163,12 +167,12 @@ const studentController = {
                 return res.status(404).json({ message: 'Student not found with this id' });
             }
 
-            const student = await Students.findOne({ 
+            const student = await Students.findOne({
                 where: { id },
                 include: [{
                     model: Class,
-                    as: 'classStudent',  
-                    attributes: ['id', 'name', 'year'] 
+                    as: 'classStudent',
+                    attributes: ['id', 'name', 'year']
                 }]
             });
 
@@ -186,7 +190,7 @@ const studentController = {
     async editStudent(req, res) {
         try {
             const { id } = req.params;
-            const {firstName, lastName, dateOfBirth, address, gender, gardian, religion, mobile, thiredOrUpper, teacherChild, registerNo, addmissionDate, classes, leaveDate, user_id } = req.body;
+            const { firstName, lastName, dateOfBirth, address, gender, gardian, religion, mobile, thiredOrUpper, teacherChild, registerNo, addmissionDate, classes, leaveDate, user_id } = req.body;
 
             const checkStudent = await Students.findByPk(id);
             if (!checkStudent) {
@@ -208,7 +212,7 @@ const studentController = {
                 }
 
                 updateStudent.dob = dateOfBirth;
-            } 
+            }
 
             if (address) updateStudent.address = address;
             if (gender) updateStudent.gender = gender;
@@ -219,7 +223,7 @@ const studentController = {
                 const trimmedMobile = formatMobileNumber(mobile);
 
                 updateStudent.mobile = trimmedMobile;
-            } 
+            }
 
             if (thiredOrUpper) updateStudent.thired_or_upper = thiredOrUpper || 'false';
             if (teacherChild) updateStudent.teacher_child = teacherChild || 'false';
@@ -233,8 +237,8 @@ const studentController = {
                 }
 
                 if (admission > currentDate) {
-                    return res.status(400).json({ 
-                        message: "Admission date cannot be in the future" 
+                    return res.status(400).json({
+                        message: "Admission date cannot be in the future"
                     });
                 }
 
@@ -258,8 +262,8 @@ const studentController = {
                 }
 
                 if (leveDate > currentDate) {
-                    return res.status(400).json({ 
-                        message: "Leave date cannot be in the future" 
+                    return res.status(400).json({
+                        message: "Leave date cannot be in the future"
                     });
                 }
 
@@ -268,6 +272,10 @@ const studentController = {
 
             if (Object.keys(updateStudent).length === 0) {
                 return res.status(400).json({ message: "No valid fields provided for update." });
+            }
+
+            if (!user_id) {
+                return res.status(401).json({ message: "User session not found. Please log in again." });
             }
 
             const [affectedRows] = await Students.update(updateStudent, {
@@ -310,9 +318,9 @@ const studentController = {
             }
 
             // Delete all related records first
-            await StudentFees.destroy({ 
+            await StudentFees.destroy({
                 where: { student: id },
-                transaction 
+                transaction
             });
 
             await GPA.destroy({
@@ -331,9 +339,9 @@ const studentController = {
             });
 
             // Finally delete the student
-            await Students.destroy({ 
+            await Students.destroy({
                 where: { id },
-                transaction 
+                transaction
             });
 
             await transaction.commit(); // Commit if all operations succeed
@@ -344,10 +352,10 @@ const studentController = {
         } catch (error) {
             await transaction.rollback(); // Rollback if any error occurs
             console.error("Error deleting student:", error);
-            res.status(500).json({ 
-                success: false, 
+            res.status(500).json({
+                success: false,
                 message: "Failed to delete student and related records",
-                error: error.message 
+                error: error.message
             });
         }
     }

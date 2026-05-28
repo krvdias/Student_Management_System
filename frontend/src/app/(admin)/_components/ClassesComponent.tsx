@@ -109,9 +109,15 @@ function ClassesComponent() {
         setIsSubmitting(true);
     
         try {
-            const response = await addClass(formData);
+            // Add user_id to the form data before sending
+            const dataWithUser = {
+                ...formData,
+                user_id: getUserId()
+            };
+            const response = await addClass(dataWithUser);
             if (response.data.success) {
                 toast.success('Class added successfully');
+                handleCancel();
                 fetchClasses();
             } else {
                 toast.error(response.data.message || 'Failed to add class');

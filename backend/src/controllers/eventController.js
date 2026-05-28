@@ -53,7 +53,7 @@ const eventController = {
     async getEvents(req, res) {
         try {
             const today = new Date();
-            today.setHours(0,0,0,0);
+            today.setHours(0, 0, 0, 0);
 
             const upcomingEvents = await Events.findAll({
                 where: {
@@ -85,7 +85,7 @@ const eventController = {
             // Check if the event exists
             const existingEvent = await Events.findByPk(id);
             if (!existingEvent) {
-                return res.status(404).json({ 
+                return res.status(404).json({
                     success: false,
                     message: 'Event not found with this id'
                 });
@@ -163,7 +163,7 @@ const eventController = {
                 return res.status(404).json({ success: false, message: `Event not found with id` });
             }
 
-            await Events.destroy({ where: {id} });
+            await Events.destroy({ where: { id } });
 
             res.status(200).json({ success: true, message: "Event deleted successfully" });
         } catch (error) {

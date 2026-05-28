@@ -256,6 +256,7 @@ export interface studentTFees {
 
 export interface PaymentForm {
   student: number | null;
+  registerNo: string;
   user_id: string | null;
   billId: string;
   term: string;

@@ -1,4 +1,3 @@
-
 'use client'
 
 import React, { useState, useEffect, useRef } from 'react'
@@ -8,6 +7,7 @@ import { toast } from 'react-toastify'
 import { Student, ClassData } from '@/constants/types'
 import { FiEdit } from 'react-icons/fi'
 import { FaTrash } from 'react-icons/fa'
+import { getUserId } from '@/utils/auth'
 
 function Page() {
   const router = useRouter();
@@ -88,7 +88,12 @@ function Page() {
 
     setIsSubmitting(true)
     try {
-      const response = await editStudent(student, student.id)
+      const studentToUpdate = {
+        ...student,
+        user_id: getUserId()
+      };
+      
+      const response = await editStudent(studentToUpdate, student.id)
       if (response.data.success) {
         toast.success('Student updated successfully');
         fetchData(); // Refresh student data
@@ -291,7 +296,7 @@ function Page() {
                 >
                     <option value=''>Select Religion</option>
                     <option value='Christian'>Christian</option>
-                    <option value='Adventis'>Adventis</option>
+                    <option value='Adventist'>SDA</option>
                     <option value='Catholic'>Catholic</option>
                     <option value='Islam'>Islam</option>
                     <option value='Buddhism'>Buddhism</option>

@@ -1,8 +1,8 @@
 'use client'
 
 import React, { useState, useEffect } from 'react'
-import { PaymentForm, PayData, feesTStudent } from '@/constants/types'
-import { getPayment, getFees } from '@/service/adminRoutes'
+import { PaymentForm, PayData, feesTStudent, Student } from '@/constants/types'
+import { getPayment, getFees, searchStudents } from '@/service/adminRoutes'
 
 interface AddPaymentModalProps {
     isOpen: boolean
@@ -34,17 +34,42 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
     const [discountedAmount, setDiscountedAmount] = useState<number>(0);
     const itemsPerPage = 3;
 
-    const fetchPayments = async (studentId: number | null) => {
-        if (!studentId) return;
+    const fetchPayments = async (id: number | null) => {
+        if (!id) return;
         
         try {
             setLoading(true)
-            const response = await getPayment(studentId);
+            const response = await getPayment(id);
             if (response.data.success) {
                 setStudentData(response.data.data);
-                setPayments(response.data.data.feesTStudent || []);
-                setTotalPages(Math.ceil(response.data.data.length / itemsPerPage))
+                const paymentList = response.data.data.feesTStudent || [];
+                setPayments(paymentList);
+                setTotalPages(Math.ceil(paymentList.length / itemsPerPage))
                 setCurrentPage(1) 
+
+                // Pre-fill form if there's an unpaid/pending payment
+                const pendingPayment = paymentList.find((p: feesTStudent) => 
+                    ['pending', 'not paid', 'not payed'].includes(p.status.toLowerCase())
+                );
+
+                if (pendingPayment) {
+                    // Update form data in parent through handleInputChange
+                    // We simulate event objects to use the existing handler
+                    const updates = [
+                        { name: 'billId', value: pendingPayment.bill_id || '' },
+                        { name: 'term', value: pendingPayment.term || '' },
+                        { name: 'method', value: pendingPayment.method || '' },
+                    ];
+
+                    updates.forEach(update => {
+                        handleInputChange({
+                            target: { name: update.name, value: update.value }
+                        } as any);
+                    });
+
+                    // If it has a discount but we don't have it in the record, 
+                    // we might want to calculate it if we have 'fees' and 'amount'
+                }
             } 
         } catch (error) {
             console.error('Error fetching payment:', error);
@@ -53,15 +78,18 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
         }
     };
 
-    const fetchAmount = async (studentId: number | null) => {
-        if (!studentId) return;
+    const fetchAmount = async (id: number | null) => {
+        if (!id) return;
 
         try {
-            const responce = await getFees(studentId);
-            if (responce.data.success) {
+            const responce = await getFees(id);
+            if (responce.data.success && responce.data.data) {
                 const feeAmount = responce.data.data.amount || 0;
                 setAmount(parseFloat(feeAmount));
                 setDiscountedAmount(parseFloat(feeAmount)); // Initialize with full amount
+            } else {
+                setAmount(0);
+                setDiscountedAmount(0);
             }
         } catch (error) {
             console.error('Error fetching fee:', error);
@@ -76,6 +104,34 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
             fetchAmount(studentId);
         }
     }, [isOpen, studentId]);
+
+    // Added: Fetch student by Register No
+    useEffect(() => {
+        const lookupStudent = async () => {
+            if (isOpen && !studentId && formData.registerNo && formData.registerNo.length >= 3) {
+                try {
+                    const response = await searchStudents({ searchTerm: formData.registerNo, classId: "" });
+                    if (response.data.success && response.data.data.length > 0) {
+                        const student = response.data.data.find((s: Student) => s.register_no === formData.registerNo);
+                        if (student) {
+                            // Update parent state with student ID
+                            handleInputChange({
+                                target: { name: 'student', value: student.id }
+                            } as any);
+                            
+                            fetchPayments(student.id);
+                            fetchAmount(student.id);
+                        }
+                    }
+                } catch (error) {
+                    console.error('Error looking up student:', error);
+                }
+            }
+        };
+
+        const timer = setTimeout(lookupStudent, 500);
+        return () => clearTimeout(timer);
+    }, [formData.registerNo, isOpen, studentId]);
 
     // Calculate discounted amount when discount changes
     useEffect(() => {
@@ -101,10 +157,10 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
         }
     };
 
-    const paginatedPayments = payments.slice(
+    const paginatedPayments = Array.isArray(payments) ? payments.slice(
         (currentPage - 1) * itemsPerPage,
         currentPage * itemsPerPage
-    );
+    ) : [];
 
     // Function to render discount description with different colors
     const renderDiscountDescription = () => {
@@ -112,10 +168,10 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
         
         const elements = [];
         
-        if (studentData.religion === "Adventis" || studentData.religion === "adventis") {
+        if (studentData.religion === "Adventist" || studentData.religion === "adventist") {
             elements.push(
                 <span key="religion" className="text-blue-600 font-medium">
-                    Adventis
+                    Adventist  
                 </span>
             );
         }
@@ -203,6 +259,23 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
                     <div className='grid grid-cols-1 md:grid-cols-2 gap-5'>
                         {/* Left Column */}
                         <div className="space-y-1">
+                            {!studentId && (
+                                <div>
+                                    <label className="block text-sm font-medium">
+                                        Student Reg No*
+                                    </label>
+                                    <p className="text-xs text-gray-500">Student registration number</p>
+                                    <input
+                                        type="text"
+                                        name="registerNo"
+                                        value={formData.registerNo || ''}
+                                        onChange={handleInputChange}
+                                        className="w-full px-3 py-1 text-sm border-3 border-yellow-400 rounded-lg focus:ring-0 focus:border-yellow-500 focus:outline-none"
+                                        placeholder="Enter Reg No"
+                                        required
+                                    />
+                                </div>
+                            )}
                             <div>
                                 <label className="block text-sm font-medium">
                                 Term*
@@ -240,6 +313,7 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
                                     <option value="VISA">VISA</option>
                                     <option value="MASTER">MASTER</option>
                                     <option value="CASH">CASH</option>
+                                    <option value="CHEQUE">CHEQUE</option>
                                     <option value="BANK TRANSFER">BANK TRANSFER</option>
                                 </select>
                             </div>
@@ -296,7 +370,7 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
                             className="w-full py-1.5 text-sm font-medium bg-[#1346DD] text-white rounded-lg hover:bg-blue-800 shadow-lg transition-colors"
                             disabled={isSubmitting}
                         >
-                        {isSubmitting ? 'Adding...' : 'Add Payment'}
+                        {isSubmitting ? 'Processing...' : (formData.billId || formData.term ? 'Update Payment' : 'Add Payment')}
                         </button>
                     </div>
                 </form>
@@ -323,8 +397,9 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
                                 </tr>
                                 ) : paginatedPayments.length > 0 ? (
                                 paginatedPayments.map((payment) => (
+                                    payment && (
                                     <tr key={payment.id} className='hover:bg-gray-50'>
-                                        <td className='px-4 py-3 text-center whitespace-nowrap text-sm text-gray-900'>{payment.term}</td>
+                                        <td className='px-4 py-3 text-center whitespace-nowrap text-sm text-gray-900'>{payment.term || 'N/A'}</td>
                                         <td className='px-4 py-3 text-center whitespace-nowrap text-sm text-gray-900'>
                                             {payment.bill_id || 'Not Available'}
                                         </td>
@@ -355,6 +430,7 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
                                             )}
                                         </td>
                                     </tr>
+                                    )
                                 ))
                                 ) : (
                                 <tr>

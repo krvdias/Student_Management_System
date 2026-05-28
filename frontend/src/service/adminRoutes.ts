@@ -66,6 +66,7 @@ export const deleteFees = (id: number) => API.delete(`/admin/deleteFees/${id}`);
 export const addPayment = (data: PaymentForm) => API.post('/admin/addPayment', data);
 export const searchPayment = (data: {searchTerm : string}) => API.post('/admin/searchPayment', data);
 export const getPayment = (id: number | null) => API.get(`/admin/getPayment/${id}`);
+export const syncPayments = () => API.post('/admin/payments/sync');
 
 //Notifications Routes
 export const getNotifications = (id: number) => API.get(`/admin/getNotifications/${id}`);

@@ -8,20 +8,20 @@ const feesController = {
 
     async addFees(req, res) {
         try {
-            const {classes, amount, user_id} = req.body;
+            const { classes, amount, user_id } = req.body;
 
             if (!classes || !amount) {
                 return res.status(400).json({ message: "Required all fields." });
             }
 
             const existingClass = await Class.findByPk(classes);
-            if(!existingClass) {
-                return res.status(404).json({ message: "There is no class in this id"})
+            if (!existingClass) {
+                return res.status(404).json({ message: "There is no class in this id" })
             }
 
-            const existingFees = await Fees.findOne({ where: {class: classes} });
+            const existingFees = await Fees.findOne({ where: { class: classes } });
             if (existingFees) {
-                return res.status(409).json({ message: "This class fees already existed"})
+                return res.status(409).json({ message: "This class fees already existed" })
             }
 
             if (amount <= 0) {
@@ -60,7 +60,7 @@ const feesController = {
             if (searchTerm && searchTerm.trim() !== "") {
                 whereCondition = {
                     [Op.or]: [
-                        { name: { [Op.like]: `%${searchTerm}%`}}
+                        { name: { [Op.like]: `%${searchTerm}%` } }
                     ]
                 };
             }
@@ -70,7 +70,7 @@ const feesController = {
                     model: Class,
                     as: 'classFees',
                     where: whereCondition,
-                    attributes: ['id','name']
+                    attributes: ['id', 'name']
                 }],
                 order: [['createdAt', 'DESC']]
             });
@@ -82,22 +82,22 @@ const feesController = {
             });
         } catch (error) {
             console.error('Error fetching fees:', error);
-            res.status(500).json({ 
+            res.status(500).json({
                 success: false,
                 message: 'Internal server error',
-                error: error.message 
+                error: error.message
             });
         }
     },
 
     async getFees(req, res) {
         try {
-            const {id} = req.params;
+            const { id } = req.params;
 
             const student = await Student.findByPk(id);
             const classes = student.class;
 
-            const fees = await Fees.findOne({where: {class: classes}});
+            const fees = await Fees.findOne({ where: { class: classes } });
 
             res.status(200).json({
                 success: true,
@@ -106,10 +106,10 @@ const feesController = {
             });
         } catch (error) {
             console.error('Error fetching fees:', error);
-            res.status(500).json({ 
+            res.status(500).json({
                 success: false,
                 message: 'Internal server error',
-                error: error.message 
+                error: error.message
             });
         }
     },
@@ -123,7 +123,7 @@ const feesController = {
             if (!existingFees) {
                 return res.status(404).json({ message: 'Fees not found with this id' });
             }
-            
+
             const existingClass = await Class.findByPk(classes);
             if (!existingClass) {
                 return res.status(404).json({ message: "Class not found wih this id" });
@@ -166,7 +166,7 @@ const feesController = {
             const { id } = req.params;
 
             const existingFees = await Fees.findByPk(id);
-            if(!existingFees) {
+            if (!existingFees) {
                 return res.status(404).json({ message: 'Fees not found with this id' });
             }
 

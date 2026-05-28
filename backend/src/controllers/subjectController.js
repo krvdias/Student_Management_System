@@ -6,13 +6,13 @@ const subjectController = {
 
     async addSubject(req, res) {
         try {
-            const {subjectId, name, user_id} = req.body;
+            const { subjectId, name, user_id } = req.body;
 
             if (!subjectId || !name) {
                 return res.status(400).json({ message: "All fields are required." });
             }
 
-            const existingSubject = await Subject.findOne({ where: {subject_id: subjectId} });
+            const existingSubject = await Subject.findOne({ where: { subject_id: subjectId } });
             if (existingSubject) {
                 return res.status(409).json({ message: `Subject id already exist` });
             }
@@ -49,8 +49,8 @@ const subjectController = {
             if (searchTerm && searchTerm.trim() !== "") {
                 whereCondition = {
                     [Op.or]: [
-                        { name: { [Op.like]: `%${searchTerm}%` }},
-                        { subject_id: { [Op.like]: `%${searchTerm}%` }},
+                        { name: { [Op.like]: `%${searchTerm}%` } },
+                        { subject_id: { [Op.like]: `%${searchTerm}%` } },
                     ]
                 };
             }
@@ -66,10 +66,10 @@ const subjectController = {
             });
         } catch (error) {
             console.error('Error fetching subjects:', error);
-            res.status(500).json({ 
+            res.status(500).json({
                 success: false,
                 message: 'Internal server error',
-                error: error.message 
+                error: error.message
             });
         }
     },
@@ -92,10 +92,10 @@ const subjectController = {
     async editSubject(req, res) {
         try {
             const { id } = req.params;
-            const {subjectId, name, user_id} = req.body;
+            const { subjectId, name, user_id } = req.body;
 
             const checkSubject = await Subject.findByPk(id);
-            if(!checkSubject) {
+            if (!checkSubject) {
                 return res.status(404).json({ message: 'Subject not found with this id' });
             }
 
@@ -140,11 +140,11 @@ const subjectController = {
             const { id } = req.params;
 
             const checkSubject = await Subject.findByPk(id);
-            if(!checkSubject) {
+            if (!checkSubject) {
                 return res.status(404).json({ message: 'Subject not found with this id' });
             }
 
-            await Subject.destroy({ where: { id }});
+            await Subject.destroy({ where: { id } });
 
             return res.status(200).json({
                 success: true,

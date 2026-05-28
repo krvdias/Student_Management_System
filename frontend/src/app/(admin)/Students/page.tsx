@@ -127,6 +127,23 @@ function Page() {
           toast.success(response.data.message || 'Student created successfully');
           fetchStudents();
           setIsAddMode(false);
+          setFormData({
+            user_id: getUserId() || '',
+            firstName: "",
+            lastName: "",
+            dateOfBirth: "",
+            address: "",
+            gardian: "",
+            gender: "",
+            religion: "",
+            mobile: "",
+            thiredOrUpper: false,
+            teacherChild: false,
+            registerNo: "",
+            addmissionDate: "",
+            leaveDate: "",
+            classes: null
+          });
         } else {
           toast.error(response.data.message || 'Failed to create student');
         } 

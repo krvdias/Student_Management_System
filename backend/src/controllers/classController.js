@@ -8,10 +8,14 @@ const classController = {
 
     async addClass(req, res) {
         try {
-            const {name, user_id, year, subjectCount} = req.body;
+            const { name, user_id, year, subjectCount } = req.body;
 
             if (!name || !year || !subjectCount) {
                 return res.status(400).json({ message: "All fields are required." });
+            }
+
+            if (!user_id) {
+                return res.status(401).json({ message: "User session not found. Please log in again." });
             }
 
             const existingClass = await Class.findOne({ where: { name } });
@@ -118,10 +122,10 @@ const classController = {
     async editClass(req, res) {
         try {
             const { id } = req.params;
-            const {name, user_id, year, subjectCount} = req.body;
+            const { name, user_id, year, subjectCount } = req.body;
 
             const chekClass = await Class.findByPk(id);
-            if(!chekClass) {
+            if (!chekClass) {
                 return res.status(404).json({ message: 'Class not found with this id' });
             }
 
@@ -133,6 +137,10 @@ const classController = {
             // Check if at least one field is being updated
             if (Object.keys(updateClass).length === 0) {
                 return res.status(400).json({ message: "No valid fields provided for update." });
+            }
+
+            if (!user_id) {
+                return res.status(401).json({ message: "User session not found. Please log in again." });
             }
 
             const [affectedRows] = await Class.update(updateClass, {

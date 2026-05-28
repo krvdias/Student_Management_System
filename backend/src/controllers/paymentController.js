@@ -5,9 +5,20 @@ const Class = require('../model/ClassModel');
 const Notification = require('../model/NotificationModel');
 const { calculateFees, checkCurrentTerm } = require('../utils/functions');
 const { Op } = require('sequelize');
+const { updatePaymentStatuses } = require('../auto/crons');
 
 
 const paymentController = {
+
+    async syncPayments(req, res) {
+        try {
+            const result = await updatePaymentStatuses();
+            res.status(200).json(result);
+        } catch (error) {
+            console.error('Manual sync error:', error);
+            res.status(500).json({ success: false, message: 'Sync failed', error: error.message });
+        }
+    },
 
     async addPayment(req, res) {
         try {
@@ -53,7 +64,7 @@ const paymentController = {
                 where: {
                     student: student,
                     term: term,
-                    status: { 
+                    status: {
                         [Op.or]: ["not paid", "pending"]
                     }
                 },
@@ -70,6 +81,13 @@ const paymentController = {
                     payed_date: new Date()
                 });
 
+                await Notification.create({
+                    user_id: user_id,
+                    message: "Payment details have been updated.",
+                    is_read: false,
+                    type: "payment_updated"
+                });
+
                 return res.status(200).json({
                     success: true,
                     message: "Payment processed successfully for requested term",
@@ -79,7 +97,7 @@ const paymentController = {
 
             // If no unpaid record found for requested term, check if it's current term
             if (term !== currentTerm.term) {
-                return res.status(400).json({ 
+                return res.status(400).json({
                     success: false,
                     message: `No unpaid record found for ${term}. Payment can only be made for current term (${currentTerm.term}) or existing unpaid terms.`
                 });
@@ -104,7 +122,7 @@ const paymentController = {
             // Check previous terms payment status (only for current term payments)
             const termsOrder = ["1st Term", "2nd Term", "3rd Term"];
             const currentTermIndex = termsOrder.indexOf(currentTerm.term);
-            
+
             if (currentTermIndex > 0) {
                 const previousTerm = termsOrder[currentTermIndex - 1];
                 const previousTermPayment = await StudentFees.findOne({
@@ -115,8 +133,8 @@ const paymentController = {
                     order: [['createdAt', 'DESC']]
                 });
 
-                if (previousTermPayment && 
-                    previousTermPayment.status !== "paid" && 
+                if (previousTermPayment &&
+                    previousTermPayment.status !== "paid" &&
                     previousTermPayment.createdAt.getFullYear() === new Date().getFullYear()) {
                     return res.status(400).json({
                         success: false,
@@ -125,7 +143,7 @@ const paymentController = {
                 }
             }
 
-            // Create new payment record for current term
+             // Create new payment record for current term
             const payment = await StudentFees.create({
                 student: student,
                 bill_id: billId,
@@ -140,7 +158,7 @@ const paymentController = {
                 throw new Error("Payment creation failed - returned null");
             }
 
-            const notification = await Notification.create({
+            await Notification.create({
                 user_id: user_id,
                 message: "Payment details have been updated.",
                 is_read: false,
@@ -155,16 +173,16 @@ const paymentController = {
 
         } catch (error) {
             console.error('Error in addPayment:', error);
-            return res.status(500).json({ 
-                message: "Internal server error", 
-                error: error.message 
+            return res.status(500).json({
+                message: "Internal server error",
+                error: error.message
             });
         }
     },
 
     async searchPayment(req, res) {
         try {
-            const {searchTerm} = req.body;
+            const { searchTerm } = req.body;
 
             let whereCondition = {};
             if (searchTerm && searchTerm.trim() !== "") {
@@ -188,8 +206,8 @@ const paymentController = {
                     as: 'studentTFees',
                     attributes: ['id', 'first_name', 'last_name', 'register_no']
                 }],
-                attributes: ['id','term','bill_id','payed_date','fees', 'method', 'status', 'createdAt'],
-                order: [['createdAt','DESC']]
+                attributes: ['id', 'term', 'bill_id', 'payed_date', 'fees', 'method', 'status', 'createdAt'],
+                order: [['createdAt', 'DESC']]
             });
 
             res.status(200).json({
@@ -199,10 +217,10 @@ const paymentController = {
             });
         } catch (error) {
             console.error('Error fetching payments:', error);
-            res.status(500).json({ 
+            res.status(500).json({
                 success: false,
                 message: 'Internal server error',
-                error: error.message 
+                error: error.message
             });
         }
     },
@@ -210,38 +228,40 @@ const paymentController = {
     async getStudentPayments(req, res) {
         try {
             const { id } = req.params;
-            
+
             const existingStudent = await Student.findByPk(id);
             if (!existingStudent) {
                 return res.status(404).json({ message: `There is no any student in this id` });
             }
 
-            const student = await Student.findAll({
+            const student = await Student.findOne({
                 where: { id },
                 include: [{
                     model: StudentFees,
                     as: 'feesTStudent',
-                    attributes: ['id','term','bill_id','payed_date','fees','method','status','createdAt'],
-                    order: [['createdAt', 'DESC']]
+                    attributes: ['id', 'term', 'bill_id', 'payed_date', 'fees', 'method', 'status', 'createdAt']
                 }],
-                attributes: ['id','first_name','last_name','register_no','religion','thired_or_upper','teacher_child']
+                attributes: ['id', 'first_name', 'last_name', 'register_no', 'religion', 'thired_or_upper', 'teacher_child']
             });
+            
+            if (!student) {
+                return res.status(404).json({ message: `Student not found` });
+            }
 
-            // Extract student data from first payment (all should have the same student)
-            const studentData = student.length > 0 ? {
-                id: student[0].id,
-                first_name: student[0].first_name,
-                last_name: student[0].last_name,
-                register_no: student[0].register_no,
-                religion: student[0].religion,
-                thired_or_upper: student[0].thired_or_upper,
-                teacher_child: student[0].teacher_child,
-                feesTStudent: student.map(student => student.feesTStudent)
-            } : null;
+            const studentData = {
+                id: student.id,
+                first_name: student.first_name,
+                last_name: student.last_name,
+                register_no: student.register_no,
+                religion: student.religion,
+                thired_or_upper: student.thired_or_upper,
+                teacher_child: student.teacher_child,
+                feesTStudent: student.feesTStudent || []
+            };
 
             res.status(200).json({
                 success: true,
-                message: "Payement data found",
+                message: "Payment data found",
                 data: studentData
             });
         } catch (error) {

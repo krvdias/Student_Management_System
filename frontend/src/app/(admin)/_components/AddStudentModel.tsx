@@ -204,15 +204,22 @@ const AddStudentModal: React.FC<AddStudentModalProps> = ({
                   Religion*
                 </label>
                 <p className="text-xs text-gray-500">Student religion</p>
-                <input
-                  type="text"
-                  name="religion"
-                  value={formData.religion || ''}
-                  onChange={handleInputChange}
-                  className="w-full px-3 py-1 text-sm border-3 border-yellow-400 rounded-lg focus:ring-0 focus:border-yellow-500 focus:outline-none"
-                  placeholder="Religion"
-                  required
-                />
+                <select
+                    name='religion'
+                    value={formData.religion || ''}
+                    onChange={handleInputChange}
+                    className='w-full px-3 py-1 text-sm border-3 border-yellow-400 rounded-lg focus:ring-0 focus:border-yellow-500 focus:outline-none'
+                    aria-label='religion'
+                    required
+                >
+                    <option value=''>Select Religion</option>
+                    <option value='Christian'>Christian</option>
+                    <option value='Adventist'>SDA</option>
+                    <option value='Catholic'>Catholic</option>
+                    <option value='Islam'>Islam</option>
+                    <option value='Buddhism'>Buddhism</option>
+                    <option value='Hinduism'>Hinduism</option>
+                </select>
               </div>
 
               <div>

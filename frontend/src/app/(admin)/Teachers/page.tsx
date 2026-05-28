@@ -125,6 +125,16 @@ function Page() {
         if (response.data.success) {
           toast.success('Teacher added successfully');
           fetchTeachers();
+          setFormData({
+            user_id: getUserId() || '',
+            firstName: "",
+            lastName: "",
+            address: "",
+            mobile: "",
+            email: "",
+            classes: null,
+            training: false,
+          });
         } else {
           toast.error(response.data.message || 'Failed to add teacher');
         }

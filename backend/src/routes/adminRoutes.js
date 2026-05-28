@@ -78,6 +78,7 @@ router.delete('/deleteFees/:id', authMiddleware.verifyAdminUser, feesController.
 router.post('/addPayment', authMiddleware.verifyAdminUser, paymentController.addPayment);
 router.post('/searchPayment', authMiddleware.verifyAdminUser, paymentController.searchPayment);
 router.get('/getPayment/:id', authMiddleware.verifyAdminUser, paymentController.getStudentPayments);
+router.post('/payments/sync', authMiddleware.verifyAdminUser, paymentController.syncPayments);
 
 //Notification routes
 router.get('/getNotifications/:id', authMiddleware.verifyAdminUser, notificationController.getNotifications);

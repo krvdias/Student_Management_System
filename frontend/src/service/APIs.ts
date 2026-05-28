@@ -16,4 +16,18 @@ API.interceptors.request.use((config: InternalAxiosRequestConfig): InternalAxios
   return config;
 });
 
+// Add a response interceptor to handle unauthorized access (logout)
+API.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error.response && error.response.status === 401) {
+      if (typeof window !== 'undefined') {
+        localStorage.clear();
+        window.location.href = '/'; // Redirect to login
+      }
+    }
+    return Promise.reject(error);
+  }
+);
+
 export default API;

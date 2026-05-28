@@ -65,7 +65,7 @@ export default function AdminDashboard() {
     setIsAddMode(true);
     setFormData({
       title: '',
-      user_id: '',
+      user_id: getUserId() || '',
       event_date: '',
       coordinator: ''
     });
@@ -146,6 +146,12 @@ export default function AdminDashboard() {
           toast.success(response.data.message || 'Event created successfully');
           fetchEvents();
           setIsAddMode(false);
+          setFormData({
+            title: '',
+            user_id: getUserId() || '',
+            event_date: '',
+            coordinator: ''
+          });
         } else {
           toast.error(response.data.message || 'Failed to create event');
         }

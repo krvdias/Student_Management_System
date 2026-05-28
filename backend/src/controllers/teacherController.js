@@ -8,15 +8,19 @@ const teacherController = {
 
     async addTeacher(req, res) {
         try {
-            const {firstName, lastName, address, mobile, email, training, classes, user_id} = req.body;
+            const { firstName, lastName, address, mobile, email, training, classes, user_id } = req.body;
 
             if (!firstName || !lastName || !address || !mobile || !email) {
                 return res.status(400).json({ message: "All fields are required." });
             }
 
+            if (!user_id) {
+                return res.status(401).json({ message: "User session not found. Please log in again." });
+            }
+
             const trimmedMobile = formatMobileNumber(mobile);
 
-            const existingTeacher = await Teachers.findOne({ where: {mobile: trimmedMobile} });
+            const existingTeacher = await Teachers.findOne({ where: { mobile: trimmedMobile } });
             if (existingTeacher) {
                 return res.status(409).json({ message: `Mobile number already exist` });
             }
@@ -38,7 +42,7 @@ const teacherController = {
             });
 
             if (classes) {
-                const classToUpdate = await Class.findOne({where: {id: classes} });
+                const classToUpdate = await Class.findOne({ where: { id: classes } });
 
                 if (classToUpdate.teacher && classToUpdate.teacher !== null) {
                     return res.status(409).json({ message: `This class already has a teacher` });
@@ -118,12 +122,12 @@ const teacherController = {
                     // Convert training from 0/1 to false/true
                     training: Boolean(teacher.training),
                     class: classTeacher ? classTeacher.id : null,
-                    classTeacher: classTeacher 
-                        ? { 
+                    classTeacher: classTeacher
+                        ? {
                             id: classTeacher.id,
                             name: classTeacher.name,
                             year: classTeacher.year
-                        } 
+                        }
                         : null
                 };
             });
@@ -135,10 +139,10 @@ const teacherController = {
             });
         } catch (error) {
             console.error('Error fetching teachers:', error);
-            res.status(500).json({ 
+            res.status(500).json({
                 success: false,
                 message: 'Internal server error',
-                error: error.message 
+                error: error.message
             });
         }
     },
@@ -146,7 +150,7 @@ const teacherController = {
     async editTeacher(req, res) {
         try {
             const { id } = req.params;
-            const {firstName, lastName, address, mobile, email, training, classes, user_id} = req.body;
+            const { firstName, lastName, address, mobile, email, training, classes, user_id } = req.body;
 
             const checkTeacher = await Teachers.findByPk(id);
             if (!checkTeacher) {
@@ -171,6 +175,10 @@ const teacherController = {
                 return res.status(400).json({ message: "No valid fields provided for update." });
             }
 
+            if (!user_id) {
+                return res.status(401).json({ message: "User session not found. Please log in again." });
+            }
+
             const [affectedRows] = await Teachers.update(updateTeacher, {
                 where: { id }
             });
@@ -182,7 +190,7 @@ const teacherController = {
             const updatedTeacher = await Teachers.findByPk(id);
 
             if (classes) {
-                const existingClass = await Class.findOne({where: {id: classes} });
+                const existingClass = await Class.findOne({ where: { id: classes } });
                 if (!existingClass) {
                     return res.status(409).json({ message: `There is no any class in this id` });
                 }

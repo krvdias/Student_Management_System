@@ -4,7 +4,7 @@
 import React, { useState, useEffect } from 'react'
 import { FaEllipsisH } from 'react-icons/fa'
 import { toast } from 'react-toastify'
-import { addPayment, searchPayment} from '@/service/adminRoutes'
+import { addPayment, searchPayment, syncPayments } from '@/service/adminRoutes'
 import { PaymentData } from '@/constants/types'
 import AddPaymentModel from './AddPaymentModel'
 import { getUserId } from '@/utils/auth'
@@ -23,11 +23,12 @@ function PaymentComponent({ searchTerm }: PaymentComponentProps) {
   const [studentId, setStudentId] = useState(null as number | null);
   const [formData, setFormData] = useState({
     student: null as number | null,
+    registerNo: "",
     user_id: getUserId(),
     billId: "",
     term: "",
     method: "",
-    discount: 0 
+    discount: 0
   });
   const itemsPerPage = 8;
 
@@ -66,6 +67,7 @@ function PaymentComponent({ searchTerm }: PaymentComponentProps) {
       setIsAddMode(true);
       setFormData({
         student: id,
+        registerNo: "",
         user_id: getUserId(),
         billId: "",
         term: "",
@@ -73,6 +75,38 @@ function PaymentComponent({ searchTerm }: PaymentComponentProps) {
         discount: 0
       });
     }
+  };
+
+  const handleSync = async () => {
+    try {
+      setLoading(true);
+      const response = await syncPayments();
+      if (response.data.success) {
+        toast.success(response.data.message || 'Payment statuses synced successfully');
+        fetchPayments(searchTerm);
+      } else {
+        toast.error(response.data.message || 'Sync failed');
+      }
+    } catch (error: any) {
+      console.error('Sync error:', error);
+      toast.error(error.response?.data?.message || 'Sync failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleAddClick = () => {
+    setStudentId(null);
+    setIsAddMode(true);
+    setFormData({
+      student: null,
+      registerNo: "",
+      user_id: getUserId(),
+      billId: "",
+      term: "",
+      method: "",
+      discount: 0
+    });
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
@@ -96,6 +130,15 @@ function PaymentComponent({ searchTerm }: PaymentComponentProps) {
           toast.success(response.data.message || 'payment added successfully');
           fetchPayments();
           setIsAddMode(false);
+          setFormData({
+            student: null as number | null,
+            registerNo: "",
+            user_id: getUserId(),
+            billId: "",
+            term: "",
+            method: "",
+            discount: 0
+          });
         } else {
           toast.error(response.data.message || 'Failed to add payment');
         }
@@ -110,6 +153,15 @@ function PaymentComponent({ searchTerm }: PaymentComponentProps) {
 
   return (
     <div className='max-w-7xl mx-auto'>
+      <div className="flex justify-end mb-6">
+        <button 
+          onClick={handleSync}
+          disabled={loading}
+          className='bg-[#1346DD] hover:bg-blue-700 text-white font-semibold py-2 px-6 rounded-xl transition shadow-lg flex items-center gap-2'
+        >
+          {loading ? 'Syncing...' : 'SYNC'}
+        </button>
+      </div>
       <div className='bg-white rounded-xl shadow-lg overflow-hidden border border-gray-200'>
         <div className='overflow-x-auto'>
           <table className='min-w-full divide-y divide-gray-200'>
