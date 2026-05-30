@@ -240,7 +240,7 @@ function Page() {
                     </td>
                     <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900'>{student.mobile}</td>
                     <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900 text-red-500 font-medium'>
-                      {new Date(student.leave_date).toLocaleDateString()}
+                      {student.leave_date ? new Date(student.leave_date).toLocaleDateString() : '-'}
                     </td>
                     <td className='px-6 py-4 flex items-center justify-center whitespace-nowrap text-right text-sm font-medium'>
                       <button title='view' className='text-black text-lg font-bold' onClick={() => handleViewStudent(student.id)}>
