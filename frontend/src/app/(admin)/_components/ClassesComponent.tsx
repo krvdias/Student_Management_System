@@ -232,13 +232,14 @@ function ClassesComponent() {
                                     <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'>Year</th>
                                     <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'>Teacher</th>
                                     <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'>Subject Count</th>
+                                    <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'>Assigned Students</th>
                                     <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'></th>
                                 </tr>
                             </thead>
                             <tbody className='bg-white divide-y divide-gray-200'>
                                 {loading ? (
                                     <tr>
-                                        <td colSpan={5} className='px-6 py-4 text-center'>
+                                        <td colSpan={6} className='px-6 py-4 text-center'>
                                             Loading...
                                         </td>
                                     </tr>
@@ -253,6 +254,7 @@ function ClassesComponent() {
                                                 {cls.teacher?.name || 'Not assigned'}
                                             </td>
                                             <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900'>{cls.subjectCount}</td>
+                                            <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900'>{cls.studentCount || 0}</td>
                                             <td className='px-6 py-4 flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium'>
                                                 <button 
                                                     title='Edit'
@@ -276,7 +278,7 @@ function ClassesComponent() {
                                     ))
                                 ) : (
                                     <tr>
-                                        <td colSpan={5} className='px-6 py-4 text-center text-sm text-black'>
+                                        <td colSpan={6} className='px-6 py-4 text-center text-sm text-black'>
                                             No classes found
                                         </td>
                                     </tr>

@@ -28,7 +28,10 @@ function PaymentComponent({ searchTerm }: PaymentComponentProps) {
     billId: "",
     term: "",
     method: "",
-    discount: 0
+    discount: 0,
+    discount_type: "full_amount",
+    payment_type: "full",
+    amount_paid: 0
   });
   const itemsPerPage = 8;
 
@@ -72,7 +75,10 @@ function PaymentComponent({ searchTerm }: PaymentComponentProps) {
         billId: "",
         term: "",
         method: "",
-        discount: 0
+        discount: 0,
+        discount_type: "full_amount",
+        payment_type: "full",
+        amount_paid: 0
       });
     }
   };
@@ -105,7 +111,10 @@ function PaymentComponent({ searchTerm }: PaymentComponentProps) {
       billId: "",
       term: "",
       method: "",
-      discount: 0
+      discount: 0,
+      discount_type: "full_amount",
+      payment_type: "full",
+      amount_paid: 0
     });
   };
 
@@ -137,7 +146,10 @@ function PaymentComponent({ searchTerm }: PaymentComponentProps) {
             billId: "",
             term: "",
             method: "",
-            discount: 0
+            discount: 0,
+            discount_type: "full_amount",
+            payment_type: "full",
+            amount_paid: 0
           });
         } else {
           toast.error(response.data.message || 'Failed to add payment');
@@ -171,6 +183,9 @@ function PaymentComponent({ searchTerm }: PaymentComponentProps) {
                 <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'>Term</th>
                 <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'>Bill ID</th>
                 <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'>Payment Date</th>
+                <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'>Fee</th>
+                <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'>Final Amount</th>
+                <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'>Paid</th>
                 <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'>Method</th>
                 <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'>Status</th>
                 <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'></th>
@@ -194,6 +209,18 @@ function PaymentComponent({ searchTerm }: PaymentComponentProps) {
                       {pay.bill_id || 'Not Available'}
                     </td>
                     <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900'>{pay?.payed_date && pay.payed_date !== null ? new Date(pay.payed_date).toLocaleDateString() : 'Not Available'}</td>
+                    <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900'>
+                      <div className="flex items-center justify-center gap-2">
+                        <span>{pay.fees !== null && pay.fees !== undefined ? `Rs. ${pay.fees}` : 'Not Available'}</span>
+                        {pay.discount !== null && pay.discount !== undefined && pay.discount > 0 && (
+                          <span className="bg-green-100 text-green-800 text-xs font-bold px-2 py-0.5 rounded-full flex items-center justify-center shadow-sm">
+                            -{pay.discount}%
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900'>{pay.discounted_amount !== null && pay.discounted_amount !== undefined ? `Rs. ${pay.discounted_amount}` : `Rs. ${pay.fees || 0}`}</td>
+                    <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900'>{pay.paid_amount !== null && pay.paid_amount !== undefined ? `Rs. ${pay.paid_amount}` : 'Rs. 0'}</td>
                     <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900 capitalize'>{pay.method || 'Not Available'}</td>
                     <td className='px-6 py-4 text-center whitespace-nowrap text-sm'>
                       {pay.status ? (
@@ -202,6 +229,8 @@ function PaymentComponent({ searchTerm }: PaymentComponentProps) {
                             ? 'bg-green-200 text-green-800' 
                             : pay.status.toLowerCase() === 'pending' 
                               ? 'bg-yellow-200 text-yellow-800' 
+                              : pay.status.toLowerCase() === 'partial paid' || pay.status.toLowerCase() === 'partial'
+                              ? 'bg-orange-200 text-orange-800'
                               : pay.status.toLowerCase() === 'not paid' || pay.status.toLowerCase() === 'not payed'
                                 ? 'bg-red-200 text-red-800'
                                 : 'bg-gray-100 text-gray-800'

@@ -27,6 +27,14 @@ const GPA = sequelize.define('GPA', {
             model: 'sms_students',
             key: 'id'
         }
+    },
+    class: {
+        type: DataTypes.INTEGER,
+        allowNull: true,
+        references: {
+            model: 'sms_class',
+            key: 'id'
+        }
     }
 }, {
     tableName: 'sms_gpa',

@@ -2,17 +2,19 @@ const cron = require("node-cron");
 const { checkCurrentTerm } = require("../utils/functions");
 const StudentFees = require("../model/StudentFeesModel");
 const Students = require('../model/StudentModel');
+const TermConfig = require('../model/TermConfigModel');
 
 async function updatePaymentStatuses() {
     try {
         console.log("Auto-checking current term and updating payment statuses for next term...");
 
-        const currentTermInfo = checkCurrentTerm();
-        const currentTerm = currentTermInfo.term;
-        const termsOrder = ["1st Term", "2nd Term", "3rd Term"];
+        const termConfigs = await TermConfig.findAll();
 
         const students = await Students.findAll();
         for (const student of students) {
+            const studentTermConfig = termConfigs.find(c => c.class_id === student.class);
+            const currentTermInfo = checkCurrentTerm(studentTermConfig);
+            const currentTerm = currentTermInfo.term;
             const latestPayment = await StudentFees.findOne({
                 where: { student: student.id },
                 order: [['createdAt', 'DESC']]
@@ -35,22 +37,23 @@ async function updatePaymentStatuses() {
                 continue;
             }
 
-            // Case 3: Latest payment is for previous term and is paid - create new pending for current term
-            if (latestPayment.term !== currentTerm && latestPayment.status === 'paid') {
-                console.log(`Student ${student.id} paid previous term - creating pending for ${currentTerm}`);
+            // Case 3: Latest payment is for previous term
+            if (latestPayment.term !== currentTerm) {
+                // If it was pending, mark as not paid
+                if (latestPayment.status === 'pending') {
+                    console.log(`Student ${student.id} has unpaid previous term - updating to 'not paid'`);
+                    await latestPayment.update({ status: 'not paid' });
+                    
+                    // Add missed fee to arrears
+                    student.arrears = (student.arrears || 0) + (latestPayment.fees || 0);
+                    await student.save();
+                }
+
+                console.log(`Creating pending record for ${currentTerm} for student ${student.id}`);
                 await StudentFees.create({
                     student: student.id,
                     term: currentTerm,
                     status: 'pending'
-                });
-                continue;
-            }
-
-            // Case 4: Latest payment is for previous term but pending - update to 'not paid'
-            if (latestPayment.term !== currentTerm && latestPayment.status === 'pending') {
-                console.log(`Student ${student.id} has unpaid previous term - updating to 'not paid'`);
-                await latestPayment.update({
-                    status: 'not paid'
                 });
             }
         }

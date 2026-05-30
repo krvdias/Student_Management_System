@@ -1,7 +1,7 @@
 'use client'
 
-import { MarkData, SubjectData } from "@/constants/types";
-import { getSubjects } from "@/service/adminRoutes";
+import { ClassData, MarkData, SubjectData } from "@/constants/types";
+import { getClasses, getSubjects, getTermConfigs } from "@/service/adminRoutes";
 import React, { useState, useEffect } from "react";
 
 interface AddMarkModalProps {
@@ -11,7 +11,8 @@ interface AddMarkModalProps {
     onSubmit: (e: React.FormEvent) => Promise<void>;
     formData: MarkData
     handleInputChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void;
-    isAddMode: boolean
+    isAddMode: boolean;
+    className?: string;
 }
 
 const AddMarkModal: React.FC<AddMarkModalProps> = ({
@@ -21,9 +22,12 @@ const AddMarkModal: React.FC<AddMarkModalProps> = ({
     onSubmit,
     formData,
     handleInputChange,
-    isAddMode
+    isAddMode,
+    className
 }) => {
     const [subjects, setSubjects] = useState<SubjectData[]>([]);
+    const [terms, setTerms] = useState<string[]>([]);
+    const [classes, setClasses] = useState<ClassData[]>([]);
     
     const fetchSubjects = async () => {
         try {
@@ -36,11 +40,66 @@ const AddMarkModal: React.FC<AddMarkModalProps> = ({
         }
     };
 
+    const fetchClasses = async () => {
+        try {
+            const response = await getClasses();
+            if (response.data.success) {
+                setClasses(response.data.data);
+            }
+        } catch (error) {
+            console.error('Error fetching classes:', error);
+        }
+    };
+
+    // Fetch terms based on the selected class (or the passed-in className prop)
+    const fetchTerms = async (selectedClassId?: number | null) => {
+        try {
+            const response = await getTermConfigs({ searchTerm: "" });
+            if (response.data.success) {
+                let termCount = 3;
+
+                if (selectedClassId) {
+                    // Use selected class ID to find term config
+                    const config = response.data.data.find((c: any) => c.class_id === Number(selectedClassId));
+                    if (config) termCount = config.terms_count;
+                } else if (className) {
+                    // Fallback: use the className prop passed in (for edit mode)
+                    const config = response.data.data.find((c: any) => c.classTermConfig?.name === className);
+                    if (config) termCount = config.terms_count;
+                }
+
+                const termOptions: string[] = [];
+                for (let i = 1; i <= termCount; i++) {
+                    const termString = i === 1 ? "1st Term" : i === 2 ? "2nd Term" : "3rd Term";
+                    termOptions.push(termString);
+                }
+                setTerms(termOptions);
+                
+                // Clear the term selection if it exceeds the new term count
+                if (formData.term && parseInt(formData.term.charAt(0)) > termCount) {
+                    handleInputChange({ target: { name: 'term', value: '', type: 'text' } } as any);
+                }
+            }
+        } catch (error) {
+            console.error('Error fetching terms:', error);
+            setTerms(["1st Term", "2nd Term", "3rd Term"]);
+        }
+    };
+
     useEffect(() => {
-        if (isOpen) {  // Only fetch subjects when modal is open
+        if (isOpen) {
             fetchSubjects();
+            fetchClasses();
+            fetchTerms(formData.classes ?? undefined);
         }
     }, [isOpen]);
+
+    // When the class dropdown changes, re-fetch terms
+    useEffect(() => {
+        if (isOpen && formData.classes) {
+            fetchTerms(formData.classes);
+        }
+    }, [formData.classes]);
 
     if (!isOpen) return null;
 
@@ -78,6 +137,43 @@ const AddMarkModal: React.FC<AddMarkModalProps> = ({
                             />
                         </div>
 
+                        {/* Class dropdown - NEW */}
+                        <div>
+                            <label className="block text-md font-medium">
+                            Class*
+                            </label>
+                            <p className="text-xs text-gray-500">Select the student&apos;s class for this mark</p>
+                            <select
+                            name="classes"
+                            value={formData.classes || ''}
+                            onChange={handleInputChange}
+                            className="w-full px-3 py-1 text-sm border-3 border-yellow-400 rounded-lg focus:ring-0 focus:border-yellow-500 focus:outline-none"
+                            aria-label='classes'
+                            required
+                            >
+                            <option value="">Select Class</option>
+                            {classes.map((cls) => (
+                                <option key={cls.id} value={cls.id}>{cls.name}</option>
+                            ))}
+                            </select>
+                        </div>
+
+                        <div>
+                            <label className="block text-md font-medium">
+                            Year*
+                            </label>
+                            <p className="text-xs text-gray-500">Add year </p>
+                            <input
+                            type="text"
+                            name="year"
+                            value={formData.year || ''}
+                            onChange={handleInputChange}
+                            className="w-full px-3 py-1 text-sm border-3 border-yellow-400 rounded-lg focus:ring-0 focus:border-yellow-500 focus:outline-none"
+                            placeholder="e.g. 2025"
+                            required
+                            />
+                        </div>
+
                         <div>
                             <label className="block text-md font-medium">
                             Term*
@@ -92,9 +188,9 @@ const AddMarkModal: React.FC<AddMarkModalProps> = ({
                             required
                             >
                             <option value="">Select</option>
-                            <option value="1st Term">1st Term</option>
-                            <option value="2nd Term">2nd Term</option>
-                            <option value="3rd Term">3rd Term</option>
+                            {terms.map((termOption) => (
+                                <option key={termOption} value={termOption}>{termOption}</option>
+                            ))}
                             </select>
                         </div>
 

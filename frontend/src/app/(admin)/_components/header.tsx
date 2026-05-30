@@ -167,15 +167,6 @@ function Header() {
                   )}
                 </div>
 
-                {/* Footer: See All */}
-                <div className="p-2 border-t text-center bg-gray-50">
-                  <button 
-                    className="text-blue-600 text-sm font-semibold hover:underline w-full py-1" 
-                    onClick={() => router.push('/notifications')}
-                  >
-                    See All Notifications
-                  </button>
-                </div>
               </div>
             )}
           </div>

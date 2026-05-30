@@ -45,8 +45,10 @@ function Page() {
       setLoading(true)
       const response = await searchStudents({ searchTerm: term, classId: classId })
       if (response.data.success) {
-        setStudents(response.data.data)
-        setTotalPages(Math.ceil(response.data.data.length / itemsPerPage))
+        const allStudents = response.data.data;
+        const active = allStudents.filter((s: Student) => !s.leave_date);
+        setStudents(active)
+        setTotalPages(Math.ceil(active.length / itemsPerPage))
         setCurrentPage(1) // Reset to first page when search changes
       }
     } catch (error) {

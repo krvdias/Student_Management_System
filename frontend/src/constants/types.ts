@@ -70,6 +70,11 @@ export interface ClassStudent {
 }
 
 export interface Student {
+  fees: number;
+  discount?: number;
+  discounted_amount?: number;
+  paid_amount?: number;
+  method: string | null;
   id: number
   user_id: string | null
   first_name: string
@@ -84,7 +89,7 @@ export interface Student {
   addmission_date: string
   thired_or_upper: boolean
   teacher_child: boolean
-  leave_date: string
+  leave_date: string | null
   classes: number
   class: number
   classStudent: ClassStudent // Reference to ClassStudent interface
@@ -95,7 +100,7 @@ export interface Student {
   teacherChild: boolean,
   registerNo: string,
   addmissionDate: string,
-  leaveDate: string,
+  leaveDate: string | null,
 }
 
 export interface StudentData {
@@ -112,8 +117,9 @@ export interface StudentData {
   teacherChild: boolean,
   registerNo: string,
   addmissionDate: string,
-  leaveDate: string,
-  classes: number | null
+  leaveDate: string | null,
+  classes: number | null,
+  arrears?: number,
 }
 
 export interface ClassData {
@@ -148,8 +154,21 @@ export interface Mark {
   first_name: string;
   last_name: string;
   register_no: string;
-  classStudent: ClassStudent;
-  performance: performance;
+  classStudent: ClassData;
+  performance: {
+    gpa: {
+      value: string;
+      year: string;
+      term: string;
+      class?: { id: number; name: string } | null;
+    } | null;
+    average: {
+      value: string;
+      year: string;
+      term: string;
+      class?: { id: number; name: string } | null;
+    } | null;
+  };
 }
 
 export interface performance {
@@ -172,9 +191,11 @@ export interface average {
 export interface MarkData {
   user_id: string | null;
   registerNo: string;
+  year: string;
   term: string;
   subject: number | null;
   marks: string;
+  classes: number | null;
 }
 
 export interface SubjectData {
@@ -200,7 +221,27 @@ export interface MarkResponse {
   grade: string;
   term: string;
   year: string;
+  class: number | null;
+  classMark?: { id: number; name: string } | null;
   subject: SubjectData;
+}
+
+export interface GPAHistoryRecord {
+  id: number;
+  year: string;
+  term: string;
+  count: string;
+  class: number | null;
+  classGPA: { id: number; name: string } | null;
+}
+
+export interface AverageHistoryRecord {
+  id: number;
+  year: string;
+  term: string;
+  count: string;
+  class: number | null;
+  classAvarage: { id: number; name: string } | null;
 }
 
 export interface Classes {
@@ -208,6 +249,7 @@ export interface Classes {
   name: string;
   year: string;
   subjectCount: number;
+  studentCount?: number;
   teacher: Teachers;
 }
 
@@ -227,6 +269,7 @@ export interface FeesData {
   id: number;
   class: number | null;
   amount: string;
+  service_charge: string | null;
   classFees: ClassData;
 }
 
@@ -234,6 +277,7 @@ export interface FeesForm {
   classes: number | null;
   user_id: string | null;
   amount: string;
+  service_charge: string | null;
 }
 
 export interface PaymentData {
@@ -242,6 +286,9 @@ export interface PaymentData {
   bill_id: string;
   payed_date: string;
   fees: string;
+  discount?: number;
+  discounted_amount?: number;
+  paid_amount?: string;
   method: string;
   status: string;
   studentTFees: studentTFees;
@@ -261,7 +308,34 @@ export interface PaymentForm {
   billId: string;
   term: string;
   method: string;
-  discount: number
+  discount: number;
+  discount_type: string;
+  payment_type?: string;
+  amount_paid?: number;
+}
+
+export interface TermConfigData {
+  id: number;
+  class_id: number;
+  terms_count: number;
+  term_1_start: string | null;
+  term_1_end: string | null;
+  term_2_start: string | null;
+  term_2_end: string | null;
+  term_3_start: string | null;
+  term_3_end: string | null;
+  classTermConfig: ClassData;
+}
+
+export interface TermConfigForm {
+  class_id: number | null;
+  terms_count: number;
+  term_1_start: string | null;
+  term_1_end: string | null;
+  term_2_start: string | null;
+  term_2_end: string | null;
+  term_3_start: string | null;
+  term_3_end: string | null;
 }
 
 export interface PayData {
@@ -272,6 +346,8 @@ export interface PayData {
   religion: string;
   thired_or_upper: boolean;
   teacher_child: boolean;
+  class?: number;
+  arrears?: number;
   feesTStudent: feesTStudent[];
 }
 
@@ -281,6 +357,7 @@ export interface feesTStudent {
   bill_id: string;
   payed_date: string;
   fees: number;
+  paid_amount?: number;
   method: string;
   status: string;
 }

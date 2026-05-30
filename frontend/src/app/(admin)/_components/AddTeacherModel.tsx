@@ -29,7 +29,10 @@ const AddTeacherModal: React.FC<AddTeacherModalProps> = ({
         try {
             const response = await getClasses();
             if (response.data.success) {
-            setClasses(response.data.data);
+                const availableClasses = response.data.data.filter((cls: any) => 
+                    !cls.teacher || (formData.classes && cls.id.toString() === formData.classes.toString())
+                );
+                setClasses(availableClasses);
             }
         } catch (error) {
             console.error('Error fetching classes:', error);
@@ -40,7 +43,7 @@ const AddTeacherModal: React.FC<AddTeacherModalProps> = ({
         if (isOpen) {  // Only fetch classes when modal is open
             fetchClasses();
         }
-    }, [isOpen]);
+    }, [isOpen, formData.classes]);
 
     if (!isOpen) return null;
 

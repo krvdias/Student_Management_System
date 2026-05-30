@@ -1,6 +1,7 @@
 const Class = require('../model/ClassModel');
 const Teachers = require('../model/TeacherModel');
 const Notification = require('../model/NotificationModel');
+const Student = require('../model/StudentModel');
 const { Op } = require('sequelize');
 
 
@@ -77,15 +78,20 @@ const classController = {
             });
 
             // Format the response data
-            const formattedClasses = classes.map(classItem => ({
-                id: classItem.id,
-                name: classItem.name,
-                year: classItem.year,
-                subjectCount: classItem.subject_count,
-                teacher: classItem.classTeacher ? {
-                    id: classItem.classTeacher.id,
-                    name: `${classItem.classTeacher.first_name} ${classItem.classTeacher.last_name}`
-                } : null
+            const formattedClasses = await Promise.all(classes.map(async classItem => {
+                const studentCount = await Student.count({ where: { class: classItem.id } });
+                
+                return {
+                    id: classItem.id,
+                    name: classItem.name,
+                    year: classItem.year,
+                    subjectCount: classItem.subject_count,
+                    studentCount: studentCount,
+                    teacher: classItem.classTeacher ? {
+                        id: classItem.classTeacher.id,
+                        name: `${classItem.classTeacher.first_name} ${classItem.classTeacher.last_name}`
+                    } : null
+                };
             }));
 
             res.status(200).json({

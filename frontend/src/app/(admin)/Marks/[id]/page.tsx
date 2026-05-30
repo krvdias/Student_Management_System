@@ -9,6 +9,7 @@ import { MarkData, MarkResponse} from '@/constants/types'
 import { toast } from 'react-toastify'
 import { addMark, deleteMark, editMark, getMarks } from '@/service/adminRoutes'
 import AddMarkModal from '../../_components/AddMarkModel'
+import PerformanceHistoryModal from '../../_components/PerformanceHistoryModal'
 import { getUserId } from '@/utils/auth'
 
 function Page() {
@@ -29,13 +30,16 @@ function Page() {
   const [formData, setFormData] = useState<MarkData>({
     user_id: "",
     registerNo: "",
+    year: "",
     term: "",
     subject: null,
-    marks: ""
+    marks: "",
+    classes: null
   });
   const [marks, setMarks] = useState<MarkResponse[]>([]);
   const [markToDelete, setMarkToDelete] = useState<number | null>(null);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [historyModalType, setHistoryModalType] = useState<'GPA' | 'AVERAGE' | null>(null);
   const itemsPerPage = 8;
 
   const firstName = searchParams.get('firstName') || '';
@@ -89,8 +93,10 @@ function Page() {
     setFormData({
       user_id: getUserId() || "",
       registerNo: registerNo,
+      year: mark.year || "",
       term: mark.term || "",
       subject: mark.subject?.id || null,
+      classes: mark.class || null,
       marks: mark.marks || ""
     });
   };
@@ -102,8 +108,10 @@ function Page() {
     setFormData({
       user_id: getUserId() || "",
       registerNo: registerNo,
+      year: "",
       term: "",
       subject: null,
+      classes: null,
       marks: ""
     });
   };
@@ -177,6 +185,7 @@ function Page() {
         firstName: firstName,
         lastName: lastName,
         registerNo: registerNo,
+        className: className,
       });
 
       router.push(`/Marks/${id}/History?${params.toString()}`);
@@ -241,16 +250,30 @@ function Page() {
           <div className='flex flex-row justify-end gap-3'>
             <button
               className='bg-[#1346DD] text-sm text-white font-semibold px-4 py-2 rounded-lg whitespace-nowrap hover:bg-blue-700 transition shadow-lg mt-4 inline-flex items-center'
-              onClick={handleAddClick}
+              onClick={() => setHistoryModalType('AVERAGE')}
             >
-              ADD MARKS
+              <FaHistory className="mr-2 w-4 h-4" />
+              AVERAGE HISTORY
+            </button>
+            <button
+              className='bg-[#1346DD] text-sm text-white font-semibold px-4 py-2 rounded-lg whitespace-nowrap hover:bg-blue-700 transition shadow-lg mt-4 inline-flex items-center'
+              onClick={() => setHistoryModalType('GPA')}
+            >
+              <FaHistory className="mr-2 w-4 h-4" />
+              GPA HISTORY
             </button>
             <button
               className='bg-[#1346DD] text-sm text-white font-semibold px-4 py-2 rounded-lg whitespace-nowrap hover:bg-blue-700 transition shadow-lg mt-4 inline-flex items-center'
               onClick={handleHistory}
             >
               <FaHistory className="mr-2 w-4 h-4" />
-              HISTORY
+              MARKS HISTORY
+            </button>
+            <button
+              className='bg-[#1346DD] text-sm text-white font-semibold px-4 py-2 rounded-lg whitespace-nowrap hover:bg-blue-700 transition shadow-lg mt-4 inline-flex items-center'
+              onClick={handleAddClick}
+            >
+              ADD MARKS
             </button>
           </div>
         </div>
@@ -262,6 +285,7 @@ function Page() {
             <thead className='bg-yellow-400/70'>
               <tr>
                 <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'>Subject</th>
+                <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'>Class</th>
                 <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'>Year</th>
                 <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'>Term</th>
                 <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'>Marks</th>
@@ -280,6 +304,9 @@ function Page() {
                 paginatedMarks.map((mark) => (
                   <tr key={mark.id} className='hover:bg-gray-50'>
                     <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900'>{mark.subject?.name || 'N/A'}</td>
+                    <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900'>
+                      {mark.classMark?.name || 'N/A'}
+                    </td>
                     <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900'>
                       {mark.year || 'N/A'}
                     </td>
@@ -372,9 +399,19 @@ function Page() {
         formData={formData}
         handleInputChange={handleInputChange}
         isAddMode={isAddMode}
+        className={className}
       />
 
       {showDeleteConfirm && renderDeleteConfirm()}
+
+      {historyModalType && id && (
+        <PerformanceHistoryModal
+          isOpen={true}
+          onClose={() => setHistoryModalType(null)}
+          studentId={parseInt(id as string)}
+          type={historyModalType}
+        />
+      )}
     </div>
   )
 }

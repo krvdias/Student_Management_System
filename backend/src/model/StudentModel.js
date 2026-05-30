@@ -67,6 +67,11 @@ const Students = sequelize.define('Students', {
     leave_date: {
         type: DataTypes.DATEONLY,
         allowNull: true,
+    },
+    arrears: {
+        type: DataTypes.FLOAT,
+        allowNull: false,
+        defaultValue: 0,
     }
 }, {
     tableName: 'sms_students',

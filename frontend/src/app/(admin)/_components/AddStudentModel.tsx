@@ -151,14 +151,25 @@ const AddStudentModal: React.FC<AddStudentModalProps> = ({
                   Leave Date
                 </label>
                 <p className="text-xs text-gray-500">Leave date from the school</p>
-                <input
-                  type="date"
-                  name="leaveDate"
-                  value={formData.leaveDate || ''}
-                  onChange={handleInputChange}
-                  className="w-full px-3 py-1 text-sm border-3 border-yellow-400 rounded-lg focus:ring-0 focus:border-yellow-500 focus:outline-none"
-                  aria-label="leaveDate"
-                />
+                <div className="flex items-center gap-2">
+                  <input
+                    type="date"
+                    name="leaveDate"
+                    value={formData.leaveDate || ''}
+                    onChange={handleInputChange}
+                    className="w-full px-3 py-1 text-sm border-3 border-yellow-400 rounded-lg focus:ring-0 focus:border-yellow-500 focus:outline-none"
+                    aria-label="leaveDate"
+                  />
+                  {!isAddMode && formData.leaveDate && (
+                    <button
+                      type="button"
+                      onClick={() => handleInputChange({ target: { name: 'leaveDate', value: null } } as any)}
+                      className="text-xs bg-red-500 text-white px-3 py-1.5 rounded-lg hover:bg-red-600 transition-colors"
+                    >
+                      Undo
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div>
@@ -275,9 +286,9 @@ const AddStudentModal: React.FC<AddStudentModalProps> = ({
 
               <div>
                 <label className="block text-md font-medium">
-                  Teachers Child*
+                  Teachers Child (Serve 10yr)*
                 </label>
-                <p className="text-xs text-gray-500">Students father or mother is a teacher of this school</p>
+                <p className="text-xs text-gray-500">Parent who is a teacher of this school who served 10 years.</p>
                 <select
                   name="teacherChild"
                   value={formData.teacherChild.toString()}

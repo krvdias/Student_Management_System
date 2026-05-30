@@ -39,6 +39,14 @@ const Marks = sequelize.define('Marks', {
             model: 'sms_students',
             key: 'id'
         }
+    },
+    class: {
+        type: DataTypes.INTEGER,
+        allowNull: true,
+        references: {
+            model: 'sms_class',
+            key: 'id'
+        }
     }
 }, {
     tableName: 'sms_marks',

@@ -24,11 +24,13 @@ function FeesComponent() {
       classes: null,
       user_id: "",
       amount: "",
+      service_charge: "",
   });
   const [editFormData, setEditFormData] = useState<FeesForm>({
       classes: null,
         user_id: "",
       amount: "",
+      service_charge: "",
   });
   const itemsPerPage = 5;
 
@@ -105,6 +107,7 @@ function FeesComponent() {
           classes: fees.class,
             user_id: getUserId(),
           amount: fees.amount,
+          service_charge: fees.service_charge || "",
       });
   };
 
@@ -113,6 +116,7 @@ function FeesComponent() {
           classes: null,
             user_id: getUserId(),
           amount: "",
+          service_charge: "",
       });
   };
   
@@ -243,6 +247,7 @@ function FeesComponent() {
                               <tr>
                                   <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'>Class</th>
                                   <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'>Amount</th>
+                                  <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'>Service Charge</th>
                                   <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'></th>
                               </tr>
                           </thead>
@@ -256,9 +261,12 @@ function FeesComponent() {
                               ) : paginatedFees.length > 0 ? (
                                   paginatedFees.map((fees) => (
                                       <tr key={fees.id} className='hover:bg-gray-50'>
-                                          <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900'>{fees.classFees.name}</td>
+                                          <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900'>{fees.classFees?.name}</td>
                                           <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900'>
                                               {fees.amount}
+                                          </td>
+                                          <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900'>
+                                              {fees.service_charge || 0}
                                           </td>
                                           <td className='px-6 py-4 flex items-center justify-center gap-2 whitespace-nowrap text-sm font-medium'>
                                               <button 
@@ -366,6 +374,22 @@ function FeesComponent() {
                           placeholder="fees amount"
                           className="w-full px-3 py-1 text-sm border-3 border-yellow-400 rounded-lg focus:ring-0 focus:border-yellow-500 focus:outline-none"
                           required
+                          disabled={isSubmitting}
+                      />
+                  </div>
+
+                  <div>
+                      <label className="block text-sm font-medium">
+                          Service Charge
+                      </label>
+                      <p className="text-xs text-gray-500">Add Service Charge</p>
+                      <input
+                          type="text"
+                          name="service_charge"
+                          value={formData.service_charge || ''}
+                          onChange={handleInputChange}
+                          placeholder="service charge"
+                          className="w-full px-3 py-1 text-sm border-3 border-yellow-400 rounded-lg focus:ring-0 focus:border-yellow-500 focus:outline-none"
                           disabled={isSubmitting}
                       />
                   </div>

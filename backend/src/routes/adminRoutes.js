@@ -12,6 +12,7 @@ const subjectController = require('../controllers/subjectController');
 const feesController = require('../controllers/feesController');
 const paymentController = require('../controllers/paymentController');
 const notificationController = require('../controllers/notificationController');
+const termConfigController = require('../controllers/termConfigController');
 
 //Auth routes
 router.post('/login', authController.login);
@@ -59,6 +60,8 @@ router.post('/getMarks', authMiddleware.verifyAdminUser, markController.getLates
 router.post('/getAllMarks', authMiddleware.verifyAdminUser, markController.getAllMarks);
 router.put('/editMark/:id', authMiddleware.verifyAdminUser, markController.editMark);
 router.delete('/deleteMark/:id', authMiddleware.verifyAdminUser, markController.deleteMark);
+router.post('/getGPAHistory/:id', authMiddleware.verifyAdminUser, markController.getGPAHistory);
+router.post('/getAverageHistory/:id', authMiddleware.verifyAdminUser, markController.getAverageHistory);
 
 //Subject routes
 router.post('/addSubject', authMiddleware.verifyAdminUser, subjectController.addSubject);
@@ -83,5 +86,11 @@ router.post('/payments/sync', authMiddleware.verifyAdminUser, paymentController.
 //Notification routes
 router.get('/getNotifications/:id', authMiddleware.verifyAdminUser, notificationController.getNotifications);
 router.put('/markAllAsRead/:id', authMiddleware.verifyAdminUser, notificationController.markAllAsRead);
+
+//TermConfig routes
+router.post('/addTermConfig', authMiddleware.verifyAdminUser, termConfigController.addTermConfig);
+router.post('/getTermConfigs', authMiddleware.verifyAdminUser, termConfigController.getTermConfigs);
+router.put('/editTermConfig/:id', authMiddleware.verifyAdminUser, termConfigController.editTermConfig);
+router.delete('/deleteTermConfig/:id', authMiddleware.verifyAdminUser, termConfigController.deleteTermConfig);
 
 module.exports = router;

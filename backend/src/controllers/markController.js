@@ -4,6 +4,7 @@ const Avarage = require('../model/AvarageModel');
 const Students = require('../model/StudentModel');
 const Class = require('../model/ClassModel');
 const Subject = require('../model/SubjectModel');
+const TermConfig = require('../model/TermConfigModel');
 const Notification = require('../model/NotificationModel');
 const { gradeGenerator, GPACalculator, avarageCalculator, GPACalculatorUpdate, avarageCalculatUpdate, getAcademicYear } = require('../utils/functions');
 const { Op, Sequelize } = require('sequelize');
@@ -12,9 +13,9 @@ const markController = {
 
     async addMark(req, res) {
         try {
-            const { registerNo, term, subject, marks, user_id } = req.body;
+            const { registerNo, year, term, subject, marks, user_id, classes } = req.body;
 
-            if (!registerNo || !term || !subject || !marks) {
+            if (!registerNo || !year || !term || !subject || !marks) {
                 return res.status(400).json({ message: "All fields are required." });
             }
 
@@ -28,7 +29,7 @@ const markController = {
                 return res.status(404).json({ message: `There is no any subject in this id` });
             }
 
-            const academicYear = getAcademicYear();
+            const academicYear = year;
 
             const existingMarks = await Marks.findOne({
                 where: {
@@ -42,7 +43,20 @@ const markController = {
                 return res.status(409).json({ message: `student, year, term and subject already exist` });
             }
 
-            const existingClass = await Class.findOne({ where: { id: existingStudent.class } });
+            // Resolve class: use request-provided class, or fall back to student's current class
+            const classId = classes ? parseInt(classes) : existingStudent.class;
+            const existingClass = await Class.findOne({ where: { id: classId } });
+            if (!existingClass) {
+                return res.status(404).json({ message: `Class not found` });
+            }
+
+            // Validate term against TermConfig for this class
+            const termConfig = await TermConfig.findOne({ where: { class_id: classId } });
+            const maxTerms = termConfig ? termConfig.terms_count : 3;
+            const termNumber = parseInt(term.charAt(0));
+            if (termNumber > maxTerms) {
+                return res.status(400).json({ message: `This class only has ${maxTerms} terms. Term "${term}" is invalid.` });
+            }
 
             // grade generating according to marks
             const grade = gradeGenerator(marks);
@@ -59,7 +73,8 @@ const markController = {
                     student: existingStudent.id,
                     year: academicYear,
                     term: term,
-                    count: 0 // Initialize with 0 if creating new record
+                    class: classId,
+                    count: 0
                 }
             });
 
@@ -77,7 +92,8 @@ const markController = {
                     student: existingStudent.id,
                     year: academicYear,
                     term: term,
-                    count: 0 // Initialize with 0 if creating new record
+                    class: classId,
+                    count: 0
                 }
             });
 
@@ -90,16 +106,17 @@ const markController = {
                 marks,
                 grade: grade,
                 subject,
-                student: existingStudent.id
+                student: existingStudent.id,
+                class: classId
             });
 
             await GPA.update(
-                { count: newGPA },
+                { count: newGPA, class: classId },
                 { where: { id: gpaRecord.id } }
             );
 
             await Avarage.update(
-                { count: newAverage },
+                { count: newAverage, class: classId },
                 { where: { id: averageRecord.id } }
             );
 
@@ -126,9 +143,9 @@ const markController = {
     async addStudentMark(req, res) {
         try {
             const { id } = req.params;
-            const { term, subject, marks, user_id } = req.body;
+            const { year, term, subject, marks, user_id, classes } = req.body;
 
-            if (!term || !subject || !marks) {
+            if (!year || !term || !subject || !marks) {
                 return res.status(400).json({ message: "All fields are required." });
             }
 
@@ -142,11 +159,24 @@ const markController = {
                 return res.status(404).json({ message: `There is no any subject in this id` });
             }
 
-            const existingClass = await Class.findOne({ where: { id: existingStudent.class } });
+            // Resolve class: use request-provided class, or fall back to student's current class
+            const classId = classes ? parseInt(classes) : existingStudent.class;
+            const existingClass = await Class.findOne({ where: { id: classId } });
+            if (!existingClass) {
+                return res.status(404).json({ message: `Class not found` });
+            }
+
+            // Validate term against TermConfig for this class
+            const termConfig = await TermConfig.findOne({ where: { class_id: classId } });
+            const maxTerms = termConfig ? termConfig.terms_count : 3;
+            const termNumber = parseInt(term.charAt(0));
+            if (termNumber > maxTerms) {
+                return res.status(400).json({ message: `This class only has ${maxTerms} terms. Term "${term}" is invalid.` });
+            }
 
             // grade generating according to marks
             const grade = gradeGenerator(marks);
-            const academicYear = getAcademicYear();
+            const academicYear = year;
             const subjectCount = existingClass.subject_count;
 
             const existingMarks = await Marks.findOne({
@@ -183,7 +213,8 @@ const markController = {
                     student: existingStudent.id,
                     year: academicYear,
                     term: term,
-                    count: 0 // Initialize with 0 if creating new record
+                    class: classId,
+                    count: 0
                 }
             });
 
@@ -201,7 +232,8 @@ const markController = {
                     student: existingStudent.id,
                     year: academicYear,
                     term: term,
-                    count: 0 // Initialize with 0 if creating new record
+                    class: classId,
+                    count: 0
                 }
             });
 
@@ -214,16 +246,17 @@ const markController = {
                 marks,
                 grade: grade,
                 subject,
-                student: existingStudent.id
+                student: existingStudent.id,
+                class: classId
             });
 
             await GPA.update(
-                { count: newGPA },
+                { count: newGPA, class: classId },
                 { where: { id: gpaRecord.id } }
             );
 
             await Avarage.update(
-                { count: newAverage },
+                { count: newAverage, class: classId },
                 { where: { id: averageRecord.id } }
             );
 
@@ -281,8 +314,14 @@ const markController = {
                     const latestGPA = await GPA.findOne({
                         where: { student: student.id },
                         attributes: ['count', 'year', 'term'],
+                        include: [{
+                            model: Class,
+                            as: 'classGPA',
+                            attributes: ['id', 'name']
+                        }],
                         order: [['year', 'DESC'], ['createdAt', 'DESC']],
-                        raw: true
+                        raw: true,
+                        nest: true
                     });
 
                     // Get latest average (for the same year as GPA if exists)
@@ -293,8 +332,14 @@ const markController = {
                             term: latestGPA.term
                         },
                         attributes: ['count', 'year', 'term'],
+                        include: [{
+                            model: Class,
+                            as: 'classAvarage',
+                            attributes: ['id', 'name']
+                        }],
                         order: [['term', 'DESC'], ['createdAt', 'DESC']],
-                        raw: true
+                        raw: true,
+                        nest: true
                     }) : null;
 
                     return {
@@ -303,12 +348,14 @@ const markController = {
                             gpa: latestGPA ? {
                                 value: latestGPA.count,
                                 year: latestGPA.year,
-                                term: latestGPA.term
+                                term: latestGPA.term,
+                                class: latestGPA.classGPA || null
                             } : null,
                             average: latestAverage ? {
                                 value: latestAverage.count,
                                 year: latestGPA.year, // Same year as GPA
-                                term: latestAverage.term
+                                term: latestAverage.term,
+                                class: latestAverage.classAvarage || null
                             } : null
                         }
                     };
@@ -389,10 +436,17 @@ const markController = {
                 };
             }
 
-            // Get the latest marks for each subject in the latest year
             const latestMarks = await Marks.findAll({
                 where: marksWhere,
-                include: [subjectInclude],
+                include: [
+                    subjectInclude,
+                    {
+                        model: Class,
+                        as: 'classMark',
+                        attributes: ['id', 'name'],
+                        required: false
+                    }
+                ],
                 order: [
                     ['term', 'DESC'], // Get latest term first
                     ['createdAt', 'DESC'] // Get most recent record first
@@ -410,6 +464,8 @@ const markController = {
                         grade: mark.grade,
                         term: mark.term,
                         year: mark.year,
+                        class: mark.class,
+                        classMark: mark.classMark,
                         subject: mark.subjectMark,
                         createdAt: mark.createdAt
                     };
@@ -485,37 +541,35 @@ const markController = {
                 };
             }
 
-            // Get the latest marks for each subject in the latest year
             const latestMarks = await Marks.findAll({
                 where: marksWhere,
-                include: [subjectInclude],
+                include: [
+                    subjectInclude,
+                    {
+                        model: Class,
+                        as: 'classMark',
+                        attributes: ['id', 'name'],
+                        required: false
+                    }
+                ],
                 order: [
                     ['term', 'DESC'], // Get latest term first
                     ['createdAt', 'DESC'] // Get most recent record first
                 ]
             });
 
-            // Process to get unique latest marks per subject
-            const uniqueSubjectMarks = {};
-            latestMarks.forEach(mark => {
-                const subjectId = mark.subject;
-                if (!uniqueSubjectMarks[subjectId]) {
-                    uniqueSubjectMarks[subjectId] = {
-                        id: mark.id,
-                        marks: mark.marks,
-                        grade: mark.grade,
-                        term: mark.term,
-                        year: mark.year,
-                        subject: mark.subjectMark,
-                        createdAt: mark.createdAt
-                    };
-                }
-            });
-
             // Convert to array and sort by subject name
-            const result = Object.values(uniqueSubjectMarks).sort((a, b) =>
-                a.subject.name.localeCompare(b.subject.name)
-            );
+            const result = latestMarks.map(mark => ({
+                id: mark.id,
+                marks: mark.marks,
+                grade: mark.grade,
+                term: mark.term,
+                year: mark.year,
+                class: mark.class,
+                classMark: mark.classMark,
+                subject: mark.subjectMark,
+                createdAt: mark.createdAt
+            }));
 
             res.status(200).json({
                 success: true,
@@ -538,7 +592,7 @@ const markController = {
     async editMark(req, res) {
         try {
             const { id } = req.params;
-            const { registerNo, term, subject, marks, user_id } = req.body;
+            const { registerNo, year, term, subject, marks, user_id } = req.body;
 
             const existingMark = await Marks.findByPk(id);
             if (!existingMark) {
@@ -559,6 +613,7 @@ const markController = {
                 existingStudent = await Students.findByPk(existingMark.student);
             }
 
+            if (year) updateMark.year = year;
             if (term) updateMark.term = term;
 
             if (subject) {
@@ -744,6 +799,78 @@ const markController = {
                 message: "Failed to delete mark",
                 error: error.message
             });
+        }
+    },
+
+    async getGPAHistory(req, res) {
+        try {
+            const { id } = req.params;
+            const { searchTerm } = req.body;
+
+            const student = await Students.findByPk(id);
+            if (!student) {
+                return res.status(404).json({ success: false, message: "Student not found" });
+            }
+
+            let whereCondition = { student: id };
+
+            const gpaRecords = await GPA.findAll({
+                where: whereCondition,
+                include: [{
+                    model: Class,
+                    as: 'classGPA',
+                    attributes: ['id', 'name'],
+                    ...(searchTerm && searchTerm.trim() !== '' ? {
+                        where: { name: { [Op.like]: `%${searchTerm}%` } }
+                    } : {})
+                }],
+                order: [['year', 'DESC'], ['term', 'DESC'], ['createdAt', 'DESC']]
+            });
+
+            res.status(200).json({
+                success: true,
+                message: "GPA history fetched",
+                data: gpaRecords
+            });
+        } catch (error) {
+            console.error("Error fetching GPA history:", error);
+            res.status(500).json({ success: false, message: "Internal server error", error: error.message });
+        }
+    },
+
+    async getAverageHistory(req, res) {
+        try {
+            const { id } = req.params;
+            const { searchTerm } = req.body;
+
+            const student = await Students.findByPk(id);
+            if (!student) {
+                return res.status(404).json({ success: false, message: "Student not found" });
+            }
+
+            let whereCondition = { student: id };
+
+            const averageRecords = await Avarage.findAll({
+                where: whereCondition,
+                include: [{
+                    model: Class,
+                    as: 'classAvarage',
+                    attributes: ['id', 'name'],
+                    ...(searchTerm && searchTerm.trim() !== '' ? {
+                        where: { name: { [Op.like]: `%${searchTerm}%` } }
+                    } : {})
+                }],
+                order: [['year', 'DESC'], ['term', 'DESC'], ['createdAt', 'DESC']]
+            });
+
+            res.status(200).json({
+                success: true,
+                message: "Average history fetched",
+                data: averageRecords
+            });
+        } catch (error) {
+            console.error("Error fetching average history:", error);
+            res.status(500).json({ success: false, message: "Internal server error", error: error.message });
         }
     }
 }

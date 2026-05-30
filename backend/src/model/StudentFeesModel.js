@@ -39,6 +39,21 @@ const StudentFees = sequelize.define('StudentFees', {
     payed_date: {
         type: DataTypes.DATE,
         allowNull: true,
+    },
+    paid_amount: {
+        type: DataTypes.FLOAT,
+        allowNull: false,
+        defaultValue: 0,
+    },
+    discount: {
+        type: DataTypes.FLOAT,
+        allowNull: true,
+        defaultValue: 0,
+    },
+    discounted_amount: {
+        type: DataTypes.FLOAT,
+        allowNull: false,
+        defaultValue: 0,
     }
 }, {
     tableName: 'sms_student_fees',

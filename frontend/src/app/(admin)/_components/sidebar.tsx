@@ -13,10 +13,12 @@ function Sidebar() {
   const menuItems = [
     { name: 'Home', path: '/Home', icon: Home },
     { name: 'Students', path: '/Students', icon: Students },
+    { name: 'Old Students', path: '/OldStudents', icon: Students },
     { name: 'Teachers', path: '/Teachers', icon: Teachers },
     { name: 'Marks', path: '/Marks', icon: Marks },
     { name: 'Classes & Subjects', path: '/Class-Subject', icon: Class },
     { name: 'Payments', path: '/Payments', icon: Payments },
+    { name: 'Term Configuration', path: '/TermConfig', icon: Payments },
   ];
 
   const isActive = (path: string) => {

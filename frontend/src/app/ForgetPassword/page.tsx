@@ -26,6 +26,7 @@ export default function ForgetPassword() {
   });
   
   const [isSubmit, setIsSubmit] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const handleInputChange = (e: { target: { name: any; value: any; }; }) => {
     const { name, value } = e.target;
@@ -33,6 +34,7 @@ export default function ForgetPassword() {
       ...prev,
       [name]: value
     }));
+    setError(null);
   };
 
   /**
@@ -108,14 +110,16 @@ export default function ForgetPassword() {
     e.preventDefault();
     setIsSubmit(true);
 
-    if (formData.newPassword.length < 6) {
-        toast.error('Password must be at least 6 characters long.');
+    if (formData.newPassword.length < 8) {
+        toast.error('Password must be at least 8 characters long.');
+        setError('Password must be at least 8 characters long.');
         setIsSubmit(false);
         return;
     }
 
     if (formData.newPassword !== formData.confirmPassword) {
       toast.error('Passwords do not match.');
+      setError('Passwords do not match.');
       setIsSubmit(false);
       return;
     }
@@ -214,6 +218,11 @@ export default function ForgetPassword() {
   // --- STEP 3: New Password Reset ---
   const Step3NewPassword = (
     <form className="space-y-6" onSubmit={handleResetPassword}>
+      {error && (
+        <div className="text-red-500 text-sm text-center font-medium bg-red-50 py-2 rounded-lg border border-red-200">
+          {error}
+        </div>
+      )}
       <div>
         <label htmlFor="newPassword" className="block text-sm font-bold text-gray-700 mb-1">
           New Password:

@@ -254,20 +254,24 @@ const studentController = {
                 updateStudent.class = classes;
             }
 
-            if (leaveDate) {
-                const leveDate = new Date(leaveDate);
+            if (leaveDate !== undefined) {
+                if (leaveDate === null || leaveDate === '') {
+                    updateStudent.leave_date = null;
+                } else {
+                    const leveDate = new Date(leaveDate);
 
-                if (isNaN(leveDate.getTime())) {
-                    return res.status(400).json({ message: "Invalid leave date format" });
+                    if (isNaN(leveDate.getTime())) {
+                        return res.status(400).json({ message: "Invalid leave date format" });
+                    }
+
+                    if (leveDate > currentDate) {
+                        return res.status(400).json({
+                            message: "Leave date cannot be in the future"
+                        });
+                    }
+
+                    updateStudent.leave_date = leaveDate;
                 }
-
-                if (leveDate > currentDate) {
-                    return res.status(400).json({
-                        message: "Leave date cannot be in the future"
-                    });
-                }
-
-                updateStudent.leave_date = leaveDate;
             }
 
             if (Object.keys(updateStudent).length === 0) {

@@ -187,38 +187,71 @@ export function avarageCalculatUpdate(mark, oldMark, subjectCount, avarage) {
     }
 };
 
-export function calculateFees(amount, discount) {
-    const numaricAmount = parseFloat(amount);
+export function calculateFees(amount, discount, discountType, serviceCharge) {
+    const numaricAmount = parseFloat(amount) || 0;
+    const numaricServiceCharge = parseFloat(serviceCharge) || 0;
 
-    //if there is no discount return same amount
+    // if there is no discount return sum of amount and service charge
     if (!discount) {
-        return numaricAmount;
+        return numaricAmount + numaricServiceCharge;
     }
 
     const numaricDiscount = parseInt(discount);
+    let finalAmount = 0;
 
-    //calculate discounted amount accoding to discount precentage
-    const discountAmount = (numaricAmount * numaricDiscount) / 100;
-
-    //get final amount 
-    const finalAmount = numaricAmount - discountAmount;
+    if (discountType === 'without_service_charge') {
+        const discountAmount = (numaricAmount * numaricDiscount) / 100;
+        finalAmount = (numaricAmount - discountAmount) + numaricServiceCharge;
+    } else {
+        const totalAmount = numaricAmount + numaricServiceCharge;
+        const discountAmount = (totalAmount * numaricDiscount) / 100;
+        finalAmount = totalAmount - discountAmount;
+    }
 
     return finalAmount;
 }
 
-export function checkCurrentTerm() {
+export function checkCurrentTerm(termConfig = null) {
     const today = new Date();
-    const month = today.getMonth() + 1; // JavaScript months are 0-indexed (0-11)
+    const month = today.toLocaleString('default', { month: 'long' }); // e.g., "September"
+    const monthIndex = today.getMonth() + 1;
     const year = today.getFullYear();
     
-    if (month >= 9 && month <= 12) {
+    if (termConfig) {
+        const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+        
+        const isMonthInRange = (currentMonth, startMonth, endMonth) => {
+            if (!startMonth || !endMonth) return false;
+            const startIdx = monthNames.indexOf(startMonth);
+            const endIdx = monthNames.indexOf(endMonth);
+            const currentIdx = monthNames.indexOf(currentMonth);
+            if (startIdx === -1 || endIdx === -1) return false;
+            
+            if (startIdx <= endIdx) {
+                return currentIdx >= startIdx && currentIdx <= endIdx;
+            } else {
+                // e.g., September to April
+                return currentIdx >= startIdx || currentIdx <= endIdx;
+            }
+        };
+
+        if (isMonthInRange(month, termConfig.term_1_start, termConfig.term_1_end)) {
+            return { term: "1st Term", year: year };
+        } else if (isMonthInRange(month, termConfig.term_2_start, termConfig.term_2_end)) {
+            return { term: "2nd Term", year: year };
+        } else if (termConfig.terms_count === 3 && isMonthInRange(month, termConfig.term_3_start, termConfig.term_3_end)) {
+            return { term: "3rd Term", year: year };
+        }
+    }
+
+    // Default fallback
+    if (monthIndex >= 9 && monthIndex <= 12) {
         return { term: "1st Term", year: year };
-    } else if (month >= 1 && month <= 4) {
+    } else if (monthIndex >= 1 && monthIndex <= 4) {
         return { term: "2nd Term", year: year };
-    } else if (month >= 5 && month <= 8) {
+    } else if (monthIndex >= 5 && monthIndex <= 8) {
         return { term: "3rd Term", year: year };
     } else {
-        // This shouldn't happen as all months are covered, but just in case
         return { term: "Unknown Term", year: year };
     }
 }

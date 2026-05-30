@@ -8,7 +8,7 @@ const feesController = {
 
     async addFees(req, res) {
         try {
-            const { classes, amount, user_id } = req.body;
+            const { classes, amount, user_id, service_charge } = req.body;
 
             if (!classes || !amount) {
                 return res.status(400).json({ message: "Required all fields." });
@@ -30,7 +30,8 @@ const feesController = {
 
             const fees = await Fees.create({
                 class: classes,
-                amount
+                amount,
+                service_charge: service_charge || 0
             });
 
             const notification = await Notification.create({
@@ -117,7 +118,7 @@ const feesController = {
     async editFees(req, res) {
         try {
             const { id } = req.params;
-            const { classes, amount, user_id } = req.body;
+            const { classes, amount, user_id, service_charge } = req.body;
 
             const existingFees = await Fees.findByPk(id);
             if (!existingFees) {
@@ -132,6 +133,7 @@ const feesController = {
             const updateFees = {};
             if (classes) updateFees.class = classes;
             if (amount) updateFees.amount = amount;
+            if (service_charge !== undefined) updateFees.service_charge = service_charge;
 
             if (Object.keys(updateFees).length === 0) {
                 return res.status(400).json({ message: "No valid fields provided for update." });

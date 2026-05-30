@@ -28,8 +28,10 @@ function Page() {
   const [formData, setFormData] = useState<MarkData>({
     user_id: "",
     registerNo: "",
+    year: "",
     term: "",
     subject: null,
+    classes: null,
     marks: ""
   });
   const [marks, setMarks] = useState<MarkResponse[]>([]);
@@ -40,6 +42,7 @@ function Page() {
   const firstName = searchParams.get('firstName') || '';
   const lastName = searchParams.get('lastName') || '';
   const registerNo = searchParams.get('registerNo') || '';
+  const className = searchParams.get('className') || '';
 
   const fetchMarks = async () => {
     try {
@@ -86,8 +89,10 @@ function Page() {
     setFormData({
     user_id: getUserId() || "",
     registerNo: registerNo,
+    year: mark.year || "",
     term: mark.term || "",
     subject: mark.subject?.id || null,
+    classes: mark.class || null,
     marks: mark.marks || ""
     });
   };
@@ -205,6 +210,7 @@ function Page() {
                 <thead className='bg-yellow-400/70'>
                     <tr>
                     <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'>Subject</th>
+                    <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'>Class</th>
                     <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'>Year</th>
                     <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'>Term</th>
                     <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'>Marks</th>
@@ -223,6 +229,9 @@ function Page() {
                     paginatedMarks.map((mark) => (
                         <tr key={mark.id} className='hover:bg-gray-50'>
                         <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900'>{mark.subject?.name || 'N/A'}</td>
+                        <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900'>
+                            {mark.classMark?.name || 'N/A'}
+                        </td>
                         <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900'>
                             {mark.year || 'N/A'}
                         </td>
@@ -312,6 +321,7 @@ function Page() {
             formData={formData}
             handleInputChange={handleInputChange}
             isAddMode={false}
+            className={className}
         />
 
         {showDeleteConfirm && renderDeleteConfirm()}

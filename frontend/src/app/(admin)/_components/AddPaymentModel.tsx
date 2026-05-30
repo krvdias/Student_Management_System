@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react'
 import { PaymentForm, PayData, feesTStudent, Student } from '@/constants/types'
-import { getPayment, getFees, searchStudents } from '@/service/adminRoutes'
+import { getPayment, getFees, searchStudents, getTermConfigs } from '@/service/adminRoutes'
 
 interface AddPaymentModalProps {
     isOpen: boolean
@@ -31,8 +31,68 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
     const [currentPage, setCurrentPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
     const [amount, setAmount] = useState<number>(0);
+    const [serviceCharge, setServiceCharge] = useState<number>(0);
     const [discountedAmount, setDiscountedAmount] = useState<number>(0);
+    const [terms, setTerms] = useState<string[]>(["1st Term", "2nd Term", "3rd Term"]);
     const itemsPerPage = 3;
+
+    const fetchTerms = async (classId?: number | null) => {
+        try {
+            const response = await getTermConfigs({ searchTerm: "" });
+            if (response.data.success) {
+                let termCount = 3;
+                let currentTerm = "1st Term";
+                
+                if (classId) {
+                    const config = response.data.data.find((c: any) => c.class_id === Number(classId));
+                    if (config) {
+                        termCount = config.terms_count;
+                        
+                        // Auto-calculate current term based on date
+                        const today = new Date();
+                        const month = today.toLocaleString('default', { month: 'long' });
+                        const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+                        
+                        const isMonthInRange = (currentMonth: string, startMonth: string, endMonth: string) => {
+                            if (!startMonth || !endMonth) return false;
+                            const startIdx = monthNames.indexOf(startMonth);
+                            const endIdx = monthNames.indexOf(endMonth);
+                            const currentIdx = monthNames.indexOf(currentMonth);
+                            if (startIdx === -1 || endIdx === -1) return false;
+                            
+                            if (startIdx <= endIdx) {
+                                return currentIdx >= startIdx && currentIdx <= endIdx;
+                            } else {
+                                return currentIdx >= startIdx || currentIdx <= endIdx;
+                            }
+                        };
+
+                        if (isMonthInRange(month, config.term_1_start, config.term_1_end)) {
+                            currentTerm = "1st Term";
+                        } else if (isMonthInRange(month, config.term_2_start, config.term_2_end)) {
+                            currentTerm = "2nd Term";
+                        } else if (termCount === 3 && isMonthInRange(month, config.term_3_start, config.term_3_end)) {
+                            currentTerm = "3rd Term";
+                        }
+                    }
+                }
+
+                const termOptions: string[] = [];
+                for (let i = 1; i <= termCount; i++) {
+                    termOptions.push(i === 1 ? "1st Term" : i === 2 ? "2nd Term" : "3rd Term");
+                }
+                setTerms(termOptions);
+                
+                // Set default term if not already set by a pending payment
+                if (!formData.term) {
+                    handleInputChange({ target: { name: 'term', value: currentTerm } } as any);
+                }
+            }
+        } catch (error) {
+            console.error('Error fetching terms:', error);
+            setTerms(["1st Term", "2nd Term", "3rd Term"]);
+        }
+    };
 
     const fetchPayments = async (id: number | null) => {
         if (!id) return;
@@ -42,6 +102,8 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
             const response = await getPayment(id);
             if (response.data.success) {
                 setStudentData(response.data.data);
+                fetchTerms(response.data.data.class);
+                
                 const paymentList = response.data.data.feesTStudent || [];
                 setPayments(paymentList);
                 setTotalPages(Math.ceil(paymentList.length / itemsPerPage))
@@ -85,15 +147,19 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
             const responce = await getFees(id);
             if (responce.data.success && responce.data.data) {
                 const feeAmount = responce.data.data.amount || 0;
+                const feeServiceCharge = responce.data.data.service_charge || 0;
                 setAmount(parseFloat(feeAmount));
-                setDiscountedAmount(parseFloat(feeAmount)); // Initialize with full amount
+                setServiceCharge(parseFloat(feeServiceCharge));
+                setDiscountedAmount(parseFloat(feeAmount) + parseFloat(feeServiceCharge)); // Initialize with full amount
             } else {
                 setAmount(0);
+                setServiceCharge(0);
                 setDiscountedAmount(0);
             }
         } catch (error) {
             console.error('Error fetching fee:', error);
             setAmount(0);
+            setServiceCharge(0);
             setDiscountedAmount(0);
         }
     };
@@ -135,25 +201,35 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
 
     // Calculate discounted amount when discount changes
     useEffect(() => {
+        const total = amount + serviceCharge;
         if (amount > 0 && formData.discount) {
             const discountValue = parseFloat(formData.discount.toString());
-            const discountAmount = (amount * discountValue) / 100;
-            setDiscountedAmount(amount - discountAmount);
+            if (formData.discount_type === 'without_service_charge') {
+                const discountAmount = (amount * discountValue) / 100;
+                setDiscountedAmount((amount - discountAmount) + serviceCharge);
+            } else {
+                const discountAmount = (total * discountValue) / 100;
+                setDiscountedAmount(total - discountAmount);
+            }
         } else {
-            setDiscountedAmount(amount);
+            setDiscountedAmount(total);
         }
-    }, [formData.discount, amount]);
+    }, [formData.discount, formData.discount_type, amount, serviceCharge]);
 
     const handleDiscountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         handleInputChange(e);
-        
-        // Also update discounted amount in real-time
+        const total = amount + serviceCharge;
         if (amount > 0 && e.target.value) {
             const discountValue = parseFloat(e.target.value);
-            const discountAmount = (amount * discountValue) / 100;
-            setDiscountedAmount(amount - discountAmount);
+            if (formData.discount_type === 'without_service_charge') {
+                const discountAmount = (amount * discountValue) / 100;
+                setDiscountedAmount((amount - discountAmount) + serviceCharge);
+            } else {
+                const discountAmount = (total * discountValue) / 100;
+                setDiscountedAmount(total - discountAmount);
+            }
         } else {
-            setDiscountedAmount(amount);
+            setDiscountedAmount(total);
         }
     };
 
@@ -189,7 +265,7 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
             if (elements.length > 0) elements.push(<span key="sep2">, </span>);
             elements.push(
                 <span key="teacher_child" className="text-purple-600 font-medium">
-                    Teacher`s Child
+                    Teachers Child (Serve 10yr)
                 </span>
             );
         }
@@ -240,18 +316,39 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
                     
                     {/* Fee Amount Preview */}
                     <div className='bg-yellow-100 p-3 rounded-xl border border-yellow-300'>
-                        <div className='text-sm font-medium text-gray-700'>Fee Amount:</div>
-                        <div className='text-2xl font-bold'>
-                            Rs. {typeof discountedAmount === 'number' ? discountedAmount.toFixed(2) : '0.00'}
+                        <div className='text-sm font-medium text-gray-700'>Fees: Rs. {amount.toFixed(2)}</div>
+                        <div className='text-sm font-medium text-gray-700'>Service Charge: Rs. {serviceCharge.toFixed(2)}</div>
+                        <div className='text-sm font-bold mt-1'>Sum Amount: Rs. {(amount + serviceCharge).toFixed(2)}</div>
+                        <div className='text-2xl font-bold mt-2 text-blue-700'>
+                            Total: Rs. {typeof discountedAmount === 'number' ? discountedAmount.toFixed(2) : '0.00'}
                         </div>
                         {formData.discount && parseFloat(formData.discount.toString()) > 0 && (
                             <div className='text-xs text-green-600 mt-1'>
                                 After {formData.discount}% discount
-                                {amount > 0 && (
-                                    <span> (Original: Rs. {amount.toFixed(2)})</span>
-                                )}
+                                <span> (Original: Rs. {(amount + serviceCharge).toFixed(2)})</span>
                             </div>
                         )}
+                        {studentData?.arrears ? (
+                            studentData.arrears > 0 ? (
+                                <div className='text-sm font-bold mt-2 text-red-600'>
+                                    Previous Arrears: Rs. {studentData.arrears.toFixed(2)}
+                                </div>
+                            ) : studentData.arrears < 0 ? (
+                                <div className='text-sm font-bold mt-2 text-green-600'>
+                                    Credit / Overpaid: Rs. {Math.abs(studentData.arrears).toFixed(2)}
+                                </div>
+                            ) : null
+                        ) : null}
+                        <div className='text-xl font-bold mt-2 text-purple-700'>
+                            {(() => {
+                                const selectedTermPayment = payments.find(p => p.term === formData.term);
+                                const isTermPaid = selectedTermPayment?.status.toLowerCase() === 'paid';
+                                const arrears = studentData?.arrears || 0;
+                                const currentTermFee = isTermPaid ? 0 : (typeof discountedAmount === 'number' ? discountedAmount : 0);
+                                const totalDue = Math.max(0, currentTermFee + arrears);
+                                return `Total Due: Rs. ${totalDue.toFixed(2)}`;
+                            })()}
+                        </div>
                     </div>
                 </div>
 
@@ -290,9 +387,9 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
                                     required
                                     >
                                     <option value="">Select Term</option>
-                                    <option value="1st Term">1st Term</option>
-                                    <option value="2nd Term">2nd Term</option>
-                                    <option value="3rd Term">3rd Term</option>
+                                    {terms.map((t, index) => (
+                                        <option key={index} value={t}>{t}</option>
+                                    ))}
                                 </select>
                             </div>
 
@@ -349,11 +446,85 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
                                 max="100"
                                 value={formData.discount || ''}
                                 onChange={handleDiscountChange}
-                                className="w-full px-3 py-1 text-sm border-3 border-yellow-400 rounded-lg focus:ring-0 focus:border-yellow-500 focus:outline-none"
+                                className="w-full px-3 py-1 text-sm border-3 border-yellow-400 rounded-lg focus:ring-0 focus:border-yellow-500 focus:outline-none mb-2"
                                 placeholder="Discount percentage"
                                 required
                                 />
+                                
+                                <div className="flex gap-4 mt-2">
+                                    <label className="flex items-center text-sm">
+                                        <input 
+                                            type="radio" 
+                                            name="discount_type" 
+                                            value="full_amount" 
+                                            checked={formData.discount_type !== 'without_service_charge'} 
+                                            onChange={handleInputChange}
+                                            className="mr-2 text-blue-600"
+                                        />
+                                        Full Amount
+                                    </label>
+                                    <label className="flex items-center text-sm">
+                                        <input 
+                                            type="radio" 
+                                            name="discount_type" 
+                                            value="without_service_charge" 
+                                            checked={formData.discount_type === 'without_service_charge'} 
+                                            onChange={handleInputChange}
+                                            className="mr-2 text-blue-600"
+                                        />
+                                        Without Service Charge
+                                    </label>
+                                </div>
                             </div>
+
+                            <div>
+                                <label className="block text-sm font-medium">
+                                Payment Type*
+                                </label>
+                                <div className="flex gap-4 mt-2">
+                                    <label className="flex items-center text-sm">
+                                        <input 
+                                            type="radio" 
+                                            name="payment_type" 
+                                            value="full" 
+                                            checked={formData.payment_type !== 'partial'} 
+                                            onChange={handleInputChange}
+                                            className="mr-2 text-blue-600"
+                                        />
+                                        Full Payment
+                                    </label>
+                                    <label className="flex items-center text-sm">
+                                        <input 
+                                            type="radio" 
+                                            name="payment_type" 
+                                            value="partial" 
+                                            checked={formData.payment_type === 'partial'} 
+                                            onChange={handleInputChange}
+                                            className="mr-2 text-blue-600"
+                                        />
+                                        Partial Payment
+                                    </label>
+                                </div>
+                            </div>
+
+                            {formData.payment_type === 'partial' && (
+                                <div>
+                                    <label className="block text-sm font-medium">
+                                    Amount Paying Now*
+                                    </label>
+                                    <p className="text-xs text-gray-500">Enter partial amount</p>
+                                    <input
+                                    type="number"
+                                    name="amount_paid"
+                                    min="1"
+                                    value={formData.amount_paid || ''}
+                                    onChange={handleInputChange}
+                                    className="w-full px-3 py-1 text-sm border-3 border-yellow-400 rounded-lg focus:ring-0 focus:border-yellow-500 focus:outline-none"
+                                    placeholder="Amount"
+                                    required={formData.payment_type === 'partial'}
+                                    />
+                                </div>
+                            )}
                         </div>
                     </div>
 
@@ -407,7 +578,7 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
                                             {payment.payed_date ? new Date(payment.payed_date).toLocaleDateString() : 'Not Available'}
                                         </td>
                                         <td className='px-4 py-3 text-center whitespace-nowrap text-sm text-gray-900'>
-                                            {payment.fees ? `Rs. ${payment.fees}` : 'Not Available'}
+                                            {payment.fees !== null && payment.fees !== undefined ? `Rs. ${payment.fees}` : 'Not Available'}
                                         </td>
                                         <td className='px-4 py-3 text-center whitespace-nowrap text-sm text-gray-900 capitalize'>
                                             {payment.method || 'Not Available'}
@@ -419,6 +590,8 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
                                                     ? 'bg-green-200 text-green-800' 
                                                     : payment.status.toLowerCase() === 'pending' 
                                                     ? 'bg-yellow-200 text-yellow-800' 
+                                                    : payment.status.toLowerCase() === 'partial paid' || payment.status.toLowerCase() === 'partial'
+                                                    ? 'bg-orange-200 text-orange-800'
                                                     : payment.status.toLowerCase() === 'not paid' || payment.status.toLowerCase() === 'not payed'
                                                         ? 'bg-red-200 text-red-800'
                                                         : 'bg-gray-100 text-gray-800'

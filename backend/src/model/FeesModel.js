@@ -19,6 +19,11 @@ const Fees = sequelize.define('Fees', {
     amount: {
         type: DataTypes.STRING,
         allowNull: false,
+    },
+    service_charge: {
+        type: DataTypes.STRING,
+        allowNull: true,
+        defaultValue: '0'
     }
 }, {
     tableName: 'sms_fees',

@@ -95,6 +95,21 @@ const EditFeesModel: React.FC<EditFeesModelProps> = ({
                             />
                         </div>
 
+                        <div>
+                            <label className="block text-sm font-medium">
+                                Service Charge
+                            </label>
+                            <p className="text-xs text-gray-500">Add Service Charge</p>
+                            <input
+                                type="text"
+                                name="service_charge"
+                                value={editFormData.service_charge || ''}
+                                onChange={handleInputChange}
+                                placeholder="Service charge"
+                                className="w-full px-3 py-1 text-sm border-3 border-yellow-400 rounded-lg focus:ring-0 focus:border-yellow-500 focus:outline-none"
+                            />
+                        </div>
+
                         <div className="flex flex-col gap-3 pt-4">
                             <button
                                 type="button"

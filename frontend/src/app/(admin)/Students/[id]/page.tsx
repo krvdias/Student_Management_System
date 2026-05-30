@@ -347,7 +347,7 @@ function Page() {
             </div>
 
             <div className='flex items-center gap-2'>
-                <label className='text-md font-medium w-48'>Teachers Child :</label>
+                <label className='text-md font-medium w-48'>Teachers Child (Serve 10yr) :</label>
                 <select
                     name='teacherChild'
                     value={student.teacherChild.toString()}

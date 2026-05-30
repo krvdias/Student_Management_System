@@ -1,4 +1,4 @@
-import { LoginData, LogoutData, refreshTokenData, RegisterData, EventData, StudentData, TeacherData, MarkData, MarkRequest, ClassForm, SubjectForm, FeesForm, PaymentForm, RequestPasswordData, VerifyOtpData, ResetPasswordData } from "@/constants/types";
+import { LoginData, LogoutData, refreshTokenData, RegisterData, EventData, StudentData, TeacherData, MarkData, MarkRequest, ClassForm, SubjectForm, FeesForm, PaymentForm, RequestPasswordData, VerifyOtpData, ResetPasswordData, TermConfigForm } from "@/constants/types";
 import API from "./APIs";
 
 //Auth Routes
@@ -47,6 +47,8 @@ export const getMarks = (data: MarkRequest) => API.post(`/admin/getMarks`, data)
 export const getAllMarks = (data: MarkRequest) => API.post(`/admin/getAllMarks`, data);
 export const editMark = (data: MarkData, id: number) => API.put(`/admin/editMark/${id}`, data);
 export const deleteMark = (id: number) => API.delete(`/admin/deleteMark/${id}`);
+export const getGPAHistory = (id: number, data: {searchTerm: string}) => API.post(`/admin/getGPAHistory/${id}`, data);
+export const getAverageHistory = (id: number, data: {searchTerm: string}) => API.post(`/admin/getAverageHistory/${id}`, data);
 
 //Subjects Routes
 export const addSubject = (data: SubjectForm) => API.post('/admin/addSubject', data);
@@ -71,3 +73,9 @@ export const syncPayments = () => API.post('/admin/payments/sync');
 //Notifications Routes
 export const getNotifications = (id: number) => API.get(`/admin/getNotifications/${id}`);
 export const markAllAsReadService = (id: number) => API.put(`/admin/markAllAsRead/${id}`);
+
+//TermConfig Routes
+export const addTermConfig = (data: TermConfigForm) => API.post('/admin/addTermConfig', data);
+export const getTermConfigs = (data: {searchTerm : string}) => API.post('/admin/getTermConfigs', data);
+export const editTermConfig = (data: TermConfigForm, id: number) => API.put(`/admin/editTermConfig/${id}`, data);
+export const deleteTermConfig = (id: number) => API.delete(`/admin/deleteTermConfig/${id}`);

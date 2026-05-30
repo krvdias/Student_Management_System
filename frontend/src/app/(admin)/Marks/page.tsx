@@ -21,9 +21,11 @@ function Page() {
   const [formData, setFormData] = useState({
     user_id: "",
     registerNo: "",
+    year: "",
     term: "",
     subject: null,
-    marks: ""
+    marks: "",
+    classes: null,
   });
   const itemsPerPage = 8;
   const router = useRouter();
@@ -63,9 +65,11 @@ function Page() {
     setFormData({
       user_id: getUserId() || '',
       registerNo: "",
+      year: "",
       term: "",
       subject: null,
-      marks: ""
+      marks: "",
+      classes: null,
     });
   };
 
@@ -93,8 +97,10 @@ function Page() {
           setFormData({
             user_id: getUserId() || '',
             registerNo: "",
+            year: "",
             term: "",
             subject: null,
+            classes: null,
             marks: ""
           });
         } else {
@@ -174,7 +180,7 @@ function Page() {
                       {mark.first_name} {mark.last_name}
                     </td>
                     <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900'>
-                      {mark.classStudent?.name}
+                      {mark.performance.average?.class?.name || mark.classStudent?.name}
                     </td>
                     <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900'>{mark.performance.average?.value ? parseFloat(mark.performance.average.value).toFixed(2) : 'Not available'}</td>
                     <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900 capitalize'>{mark.performance.gpa?.value ? parseFloat(mark.performance.gpa.value).toFixed(2) : 'Not available'}</td>

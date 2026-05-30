@@ -2,6 +2,7 @@ const StudentFees = require('../model/StudentFeesModel');
 const Fees = require('../model/FeesModel');
 const Student = require('../model/StudentModel');
 const Class = require('../model/ClassModel');
+const TermConfig = require('../model/TermConfigModel');
 const Notification = require('../model/NotificationModel');
 const { calculateFees, checkCurrentTerm } = require('../utils/functions');
 const { Op } = require('sequelize');
@@ -22,7 +23,7 @@ const paymentController = {
 
     async addPayment(req, res) {
         try {
-            const { student, billId, term, method, discount, user_id } = req.body;
+            const { student, billId, term, method, discount, discount_type, user_id, payment_type, amount_paid } = req.body;
 
             // Validate required fields
             if (!student || !term || !billId || !method) {
@@ -35,8 +36,14 @@ const paymentController = {
                 return res.status(404).json({ message: `Student not found with this ID` });
             }
 
-            // Get current term
-            const currentTerm = checkCurrentTerm();
+            // Check bill_id is globally unique
+            const existingBillId = await StudentFees.findOne({ where: { bill_id: billId } });
+            if (existingBillId) {
+                return res.status(409).json({
+                    success: false,
+                    message: `Bill ID "${billId}" has already been used. Please enter a unique Bill ID.`
+                });
+            }
 
             // Get student's fees amount
             const studentWithFees = await Student.findOne({
@@ -47,7 +54,7 @@ const paymentController = {
                     include: [{
                         model: Fees,
                         as: 'feesClass',
-                        attributes: ['id', 'amount']
+                        attributes: ['id', 'amount', 'service_charge']
                     }]
                 }]
             });
@@ -57,106 +64,122 @@ const paymentController = {
             }
 
             const feeAmount = studentWithFees.classStudent.feesClass.amount;
-            const finalFee = calculateFees(feeAmount, discount);
+            const serviceCharge = studentWithFees.classStudent.feesClass.service_charge || 0;
+            const originalFee = parseFloat(feeAmount) + parseFloat(serviceCharge);
+            const discountedFee = calculateFees(feeAmount, discount, discount_type, serviceCharge);
 
-            // Check if there's an unpaid/pending payment for the requested term
-            const existingUnpaid = await StudentFees.findOne({
+            // Determine pay amount (new money handed over)
+            let totalOwed = discountedFee + (existingStudent.arrears || 0);
+            let payAmount = payment_type === 'partial' ? parseFloat(amount_paid) : Math.max(0, totalOwed);
+            if (isNaN(payAmount)) payAmount = 0;
+
+            // Total funds available to distribute = new money + any existing credit
+            let existingCredit = (existingStudent.arrears && existingStudent.arrears < 0) ? Math.abs(existingStudent.arrears) : 0;
+            let totalFundsToDistribute = payAmount + existingCredit;
+
+            // Find or create the requested term record
+            let requestedTermRecord = await StudentFees.findOne({
+                where: { student, term: term }
+            });
+
+            if (!requestedTermRecord) {
+                requestedTermRecord = await StudentFees.create({
+                    student: student,
+                    bill_id: discountedFee === 0 ? billId : null,
+                    fees: originalFee,
+                    discount: discount || 0,
+                    discounted_amount: discountedFee,
+                    paid_amount: 0,
+                    method: discountedFee === 0 ? method : null,
+                    term: term,
+                    payed_date: discountedFee === 0 ? new Date() : null,
+                    status: discountedFee === 0 ? "paid" : "not paid"
+                });
+            } else {
+                // If it exists, update with any discount applied now
+                requestedTermRecord.fees = originalFee;
+                requestedTermRecord.discount = discount || 0;
+                requestedTermRecord.discounted_amount = discountedFee;
+                
+                if (requestedTermRecord.paid_amount >= discountedFee || discountedFee === 0) {
+                     requestedTermRecord.status = "paid";
+                     if (discountedFee === 0) requestedTermRecord.payed_date = new Date();
+                }
+                await requestedTermRecord.save();
+            }
+
+            // Now get all unpaid terms to distribute payment
+            const allUnpaidTerms = await StudentFees.findAll({
                 where: {
                     student: student,
-                    term: term,
                     status: {
-                        [Op.or]: ["not paid", "pending"]
+                        [Op.in]: ["not paid", "pending", "partial paid"]
                     }
                 },
-                order: [['createdAt', 'DESC']]
+                order: [['createdAt', 'ASC']] // Oldest first
             });
 
-            if (existingUnpaid) {
-                // Found unpaid/pending record for the requested term
-                const payment = await existingUnpaid.update({
-                    bill_id: billId,
-                    fees: finalFee,
-                    method,
-                    status: "paid",
-                    payed_date: new Date()
-                });
+            let remainingPayment = totalFundsToDistribute;
 
-                await Notification.create({
-                    user_id: user_id,
-                    message: "Payment details have been updated.",
-                    is_read: false,
-                    type: "payment_updated"
-                });
+            for (let record of allUnpaidTerms) {
+                if (remainingPayment <= 0) break;
 
-                return res.status(200).json({
-                    success: true,
-                    message: "Payment processed successfully for requested term",
-                    payment
-                });
+                // Make sure to use discounted_amount if present, else fallback to fees
+                const finalTermFee = record.discounted_amount !== undefined ? record.discounted_amount : record.fees;
+                const amountNeeded = finalTermFee - record.paid_amount;
+                
+                if (amountNeeded <= 0) continue;
+
+                if (remainingPayment >= amountNeeded) {
+                    // Pay this term fully
+                    record.paid_amount = finalTermFee;
+                    record.status = "paid";
+                    record.payed_date = new Date();
+                    
+                    if (record.term === term || !record.bill_id) {
+                        record.bill_id = billId;
+                        record.method = method;
+                    }
+
+                    remainingPayment -= amountNeeded;
+                } else {
+                    // Pay partially
+                    record.paid_amount += remainingPayment;
+                    record.status = "partial paid";
+                    record.payed_date = new Date();
+                    
+                    if (record.term === term || !record.bill_id) {
+                        record.bill_id = billId;
+                        record.method = method;
+                    }
+                    remainingPayment = 0;
+                }
+                await record.save();
             }
 
-            // If no unpaid record found for requested term, check if it's current term
-            if (term !== currentTerm.term) {
-                return res.status(400).json({
-                    success: false,
-                    message: `No unpaid record found for ${term}. Payment can only be made for current term (${currentTerm.term}) or existing unpaid terms.`
-                });
-            }
-
-            // For current term, check if already paid
-            const currentTermPayment = await StudentFees.findOne({
+            // Recalculate total arrears
+            const allRemainingTerms = await StudentFees.findAll({
                 where: {
                     student: student,
-                    term: currentTerm.term,
-                    status: "paid"
+                    status: {
+                        [Op.in]: ["not paid", "pending", "partial paid"]
+                    }
                 }
             });
 
-            if (currentTermPayment) {
-                return res.status(400).json({
-                    success: false,
-                    message: "You already paid this term"
-                });
-            }
-
-            // Check previous terms payment status (only for current term payments)
-            const termsOrder = ["1st Term", "2nd Term", "3rd Term"];
-            const currentTermIndex = termsOrder.indexOf(currentTerm.term);
-
-            if (currentTermIndex > 0) {
-                const previousTerm = termsOrder[currentTermIndex - 1];
-                const previousTermPayment = await StudentFees.findOne({
-                    where: {
-                        student: student,
-                        term: previousTerm,
-                    },
-                    order: [['createdAt', 'DESC']]
-                });
-
-                if (previousTermPayment &&
-                    previousTermPayment.status !== "paid" &&
-                    previousTermPayment.createdAt.getFullYear() === new Date().getFullYear()) {
-                    return res.status(400).json({
-                        success: false,
-                        message: `You have not paid ${previousTerm} fees. Please pay that first.`
-                    });
-                }
-            }
-
-             // Create new payment record for current term
-            const payment = await StudentFees.create({
-                student: student,
-                bill_id: billId,
-                fees: finalFee,
-                method,
-                term: currentTerm.term,
-                status: "paid",
-                payed_date: new Date()
+            let newArrears = 0;
+            allRemainingTerms.forEach(record => {
+                const finalTermFee = record.discounted_amount !== undefined ? record.discounted_amount : record.fees;
+                newArrears += (finalTermFee - record.paid_amount);
             });
 
-            if (!payment) {
-                throw new Error("Payment creation failed - returned null");
+            if (remainingPayment > 0) {
+                newArrears -= remainingPayment;
             }
+
+            // Update student arrears
+            existingStudent.arrears = newArrears;
+            await existingStudent.save();
 
             await Notification.create({
                 user_id: user_id,
@@ -168,7 +191,6 @@ const paymentController = {
             return res.status(200).json({
                 success: true,
                 message: "Payment processed successfully",
-                payment
             });
 
         } catch (error) {
@@ -206,7 +228,7 @@ const paymentController = {
                     as: 'studentTFees',
                     attributes: ['id', 'first_name', 'last_name', 'register_no']
                 }],
-                attributes: ['id', 'term', 'bill_id', 'payed_date', 'fees', 'method', 'status', 'createdAt'],
+                attributes: ['id', 'term', 'bill_id', 'payed_date', 'fees', 'discount', 'discounted_amount', 'paid_amount', 'method', 'status', 'createdAt'],
                 order: [['createdAt', 'DESC']]
             });
 
@@ -239,9 +261,9 @@ const paymentController = {
                 include: [{
                     model: StudentFees,
                     as: 'feesTStudent',
-                    attributes: ['id', 'term', 'bill_id', 'payed_date', 'fees', 'method', 'status', 'createdAt']
+                    attributes: ['id', 'term', 'bill_id', 'payed_date', 'fees', 'discount', 'discounted_amount', 'paid_amount', 'method', 'status', 'createdAt']
                 }],
-                attributes: ['id', 'first_name', 'last_name', 'register_no', 'religion', 'thired_or_upper', 'teacher_child']
+                attributes: ['id', 'first_name', 'last_name', 'register_no', 'religion', 'thired_or_upper', 'teacher_child', 'class', 'arrears']
             });
             
             if (!student) {
@@ -256,6 +278,8 @@ const paymentController = {
                 religion: student.religion,
                 thired_or_upper: student.thired_or_upper,
                 teacher_child: student.teacher_child,
+                class: student.class,
+                arrears: student.arrears,
                 feesTStudent: student.feesTStudent || []
             };
 

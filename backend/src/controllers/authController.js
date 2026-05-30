@@ -224,7 +224,10 @@ If you did not request this, please ignore this email.
 
             const hashedPassword = await bcrypt.hash(newPassword, 10);
 
-            await admin.update({ password: hashedPassword, secret_code: null });
+            await Admin.update(
+                { password: hashedPassword, secret_code: null },
+                { where: { id: admin.id } }
+            );
 
             const notification = await Notification.create({
                 user_id: admin.id,
