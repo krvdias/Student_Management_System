@@ -357,7 +357,18 @@ export interface feesTStudent {
   bill_id: string;
   payed_date: string;
   fees: number;
+  discount?: number;
+  discounted_amount?: number;
   paid_amount?: number;
   method: string;
   status: string;
+  transactions?: TransactionData[];
+}
+
+export interface TransactionData {
+  id: number;
+  bill_id: string;
+  amount_paid: number;
+  method: string;
+  payed_date: string;
 }

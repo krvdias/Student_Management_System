@@ -156,7 +156,7 @@ function PaymentComponent({ searchTerm }: PaymentComponentProps) {
         }
       }
     } catch (error: any) {
-      console.error('Error saving payment:', error);
+      console.error('Error saving payment:', error?.message || error);
       toast.error(error.response?.data?.message || 'An error occurred');
     } finally {
       setIsSubmitting(false);
@@ -179,37 +179,37 @@ function PaymentComponent({ searchTerm }: PaymentComponentProps) {
           <table className='min-w-full divide-y divide-gray-200'>
             <thead className='bg-yellow-400/70'>
               <tr>
-                <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'>pay Reg. No</th>
-                <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'>Term</th>
-                <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'>Bill ID</th>
-                <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'>Payment Date</th>
-                <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'>Fee</th>
-                <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'>Final Amount</th>
-                <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'>Paid</th>
-                <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'>Method</th>
-                <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'>Status</th>
-                <th className='px-6 py-3 text-center text-sm font-medium text-black tracking-wider'></th>
+                <th className='px-4 py-2 text-center text-sm font-medium text-black tracking-wider'>pay Reg. No</th>
+                <th className='px-4 py-2 text-center text-sm font-medium text-black tracking-wider'>Term</th>
+                <th className='px-4 py-2 text-center text-sm font-medium text-black tracking-wider'>Bill ID</th>
+                <th className='px-4 py-2 text-center text-sm font-medium text-black tracking-wider'>Payment Date</th>
+                <th className='px-4 py-2 text-center text-sm font-medium text-black tracking-wider'>Fee</th>
+                <th className='px-4 py-2 text-center text-sm font-medium text-black tracking-wider'>Final Amount</th>
+                <th className='px-4 py-2 text-center text-sm font-medium text-black tracking-wider'>Paid</th>
+                <th className='px-4 py-2 text-center text-sm font-medium text-black tracking-wider'>Method</th>
+                <th className='px-4 py-2 text-center text-sm font-medium text-black tracking-wider'>Status</th>
+                <th className='px-4 py-2 text-center text-sm font-medium text-black tracking-wider'></th>
               </tr>
             </thead>
             <tbody className='bg-white divide-y divide-gray-200'>
               {loading ? (
                 <tr>
-                  <td colSpan={6} className='px-6 py-4 text-center'>
+                  <td colSpan={6} className='px-4 py-2 text-center'>
                     Loading...
                   </td>
                 </tr>
               ) : paginatedPayments.length > 0 ? (
                 paginatedPayments.map((pay) => (
                   <tr key={pay.id} className='hover:bg-gray-50'>
-                    <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900'>{pay.studentTFees.register_no || 'Not Available'}</td>
-                    <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900'>
+                    <td className='px-4 py-2 text-center whitespace-nowrap text-sm text-gray-900'>{pay.studentTFees.register_no || 'Not Available'}</td>
+                    <td className='px-4 py-2 text-center whitespace-nowrap text-sm text-gray-900'>
                       {pay.term || 'Not Available'}
                     </td>
-                    <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900'>
+                    <td className='px-4 py-2 text-center whitespace-nowrap text-sm text-gray-900'>
                       {pay.bill_id || 'Not Available'}
                     </td>
-                    <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900'>{pay?.payed_date && pay.payed_date !== null ? new Date(pay.payed_date).toLocaleDateString() : 'Not Available'}</td>
-                    <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900'>
+                    <td className='px-4 py-2 text-center whitespace-nowrap text-sm text-gray-900'>{pay?.payed_date && pay.payed_date !== null ? new Date(pay.payed_date).toLocaleDateString() : 'Not Available'}</td>
+                    <td className='px-4 py-2 text-center whitespace-nowrap text-sm text-gray-900'>
                       <div className="flex items-center justify-center gap-2">
                         <span>{pay.fees !== null && pay.fees !== undefined ? `Rs. ${pay.fees}` : 'Not Available'}</span>
                         {pay.discount !== null && pay.discount !== undefined && pay.discount > 0 && (
@@ -219,12 +219,36 @@ function PaymentComponent({ searchTerm }: PaymentComponentProps) {
                         )}
                       </div>
                     </td>
-                    <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900'>{pay.discounted_amount !== null && pay.discounted_amount !== undefined ? `Rs. ${pay.discounted_amount}` : `Rs. ${pay.fees || 0}`}</td>
-                    <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900'>{pay.paid_amount !== null && pay.paid_amount !== undefined ? `Rs. ${pay.paid_amount}` : 'Rs. 0'}</td>
-                    <td className='px-6 py-4 text-center whitespace-nowrap text-sm text-gray-900 capitalize'>{pay.method || 'Not Available'}</td>
-                    <td className='px-6 py-4 text-center whitespace-nowrap text-sm'>
+                    <td className='px-4 py-2 text-center whitespace-nowrap text-sm text-gray-900'>{pay.discounted_amount !== null && pay.discounted_amount !== undefined ? `Rs. ${pay.discounted_amount}` : `Rs. ${pay.fees || 0}`}</td>
+                    <td className='px-4 py-2 text-center whitespace-nowrap text-sm text-gray-900'>
+                      <div className="flex flex-col items-center justify-center gap-1">
+                        <span>{pay.paid_amount !== null && pay.paid_amount !== undefined ? `Rs. ${pay.paid_amount}` : 'Rs. 0'}</span>
+                        {(() => {
+                          const expectedAmount = pay.discounted_amount !== undefined && pay.discounted_amount !== null ? Number(pay.discounted_amount) : Number(pay.fees || 0);
+                          const paidAmount = pay.paid_amount !== undefined && pay.paid_amount !== null ? Number(pay.paid_amount) : 0;
+                          const arrears = expectedAmount - paidAmount;
+
+                          if (arrears > 0) {
+                            return (
+                              <span className="bg-red-100 text-red-800 text-xs font-bold px-2 py-0.5 rounded-full shadow-sm">
+                                Arrears: Rs. {arrears}
+                              </span>
+                            );
+                          } else if (arrears < 0) {
+                            return (
+                              <span className="bg-green-100 text-green-800 text-xs font-bold px-2 py-0.5 rounded-full shadow-sm">
+                                Advance : Rs. {Math.abs(arrears)}
+                              </span>
+                            );
+                          }
+                          return null;
+                        })()}
+                      </div>
+                    </td>
+                    <td className='px-4 py-2 text-center whitespace-nowrap text-sm text-gray-900 capitalize'>{pay.method || 'Not Available'}</td>
+                    <td className='px-4 py-2 text-center whitespace-nowrap text-sm'>
                       {pay.status ? (
-                        <span className={`px-3 py-2 rounded-xl text-xs font-medium capitalize ${
+                        <span className={`px-2 py-1 rounded-xl text-xs font-medium capitalize ${
                           pay.status.toLowerCase() === 'paid' 
                             ? 'bg-green-200 text-green-800' 
                             : pay.status.toLowerCase() === 'pending' 
@@ -241,7 +265,7 @@ function PaymentComponent({ searchTerm }: PaymentComponentProps) {
                         <span className="text-gray-500">Not Available</span>
                       )}
                     </td>
-                    <td className='px-6 py-4 flex items-center justify-center whitespace-nowrap text-right text-sm font-medium'>
+                    <td className='px-4 py-2 flex items-center justify-center whitespace-nowrap text-right text-sm font-medium'>
                       <button title='view' className='text-black text-lg font-bold' onClick={() => handleViewpay(pay.studentTFees.id)}>
                         <FaEllipsisH />
                       </button>
@@ -250,7 +274,7 @@ function PaymentComponent({ searchTerm }: PaymentComponentProps) {
                 ))
               ) : (
                 <tr>
-                  <td colSpan={6} className='px-6 py-4 text-center text-sm text-black'>
+                  <td colSpan={6} className='px-4 py-2 text-center text-sm text-black'>
                     No payment found
                   </td>
                 </tr>

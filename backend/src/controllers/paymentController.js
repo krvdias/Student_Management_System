@@ -4,6 +4,7 @@ const Student = require('../model/StudentModel');
 const Class = require('../model/ClassModel');
 const TermConfig = require('../model/TermConfigModel');
 const Notification = require('../model/NotificationModel');
+const PaymentTransaction = require('../model/PaymentTransactionModel');
 const { calculateFees, checkCurrentTerm } = require('../utils/functions');
 const { Op } = require('sequelize');
 const { updatePaymentStatuses } = require('../auto/crons');
@@ -66,46 +67,62 @@ const paymentController = {
             const feeAmount = studentWithFees.classStudent.feesClass.amount;
             const serviceCharge = studentWithFees.classStudent.feesClass.service_charge || 0;
             const originalFee = parseFloat(feeAmount) + parseFloat(serviceCharge);
-            const discountedFee = calculateFees(feeAmount, discount, discount_type, serviceCharge);
+            // For arrears-only payment, skip term discount recalculation entirely
+            // The existing term records already have the correct discount stored
+            let discountedFee;
+            if (payment_type === 'arrears') {
+                // Don't calculate a new discountedFee – we won't create/update a term record
+                discountedFee = 0;
+            } else {
+                discountedFee = calculateFees(feeAmount, discount, discount_type, serviceCharge);
+            }
 
             // Determine pay amount (new money handed over)
             let totalOwed = discountedFee + (existingStudent.arrears || 0);
-            let payAmount = payment_type === 'partial' ? parseFloat(amount_paid) : Math.max(0, totalOwed);
+            let payAmount;
+            if (payment_type === 'partial' || payment_type === 'arrears') {
+                payAmount = parseFloat(amount_paid);
+            } else {
+                payAmount = Math.max(0, totalOwed);
+            }
             if (isNaN(payAmount)) payAmount = 0;
 
             // Total funds available to distribute = new money + any existing credit
             let existingCredit = (existingStudent.arrears && existingStudent.arrears < 0) ? Math.abs(existingStudent.arrears) : 0;
             let totalFundsToDistribute = payAmount + existingCredit;
 
-            // Find or create the requested term record
-            let requestedTermRecord = await StudentFees.findOne({
-                where: { student, term: term }
-            });
-
-            if (!requestedTermRecord) {
-                requestedTermRecord = await StudentFees.create({
-                    student: student,
-                    bill_id: discountedFee === 0 ? billId : null,
-                    fees: originalFee,
-                    discount: discount || 0,
-                    discounted_amount: discountedFee,
-                    paid_amount: 0,
-                    method: discountedFee === 0 ? method : null,
-                    term: term,
-                    payed_date: discountedFee === 0 ? new Date() : null,
-                    status: discountedFee === 0 ? "paid" : "not paid"
+            // For arrears-only: only distribute to already-existing unpaid terms (do NOT create/touch current term)
+            if (payment_type !== 'arrears') {
+                // Find or create the requested term record
+                let requestedTermRecord = await StudentFees.findOne({
+                    where: { student, term: term }
                 });
-            } else {
-                // If it exists, update with any discount applied now
-                requestedTermRecord.fees = originalFee;
-                requestedTermRecord.discount = discount || 0;
-                requestedTermRecord.discounted_amount = discountedFee;
-                
-                if (requestedTermRecord.paid_amount >= discountedFee || discountedFee === 0) {
-                     requestedTermRecord.status = "paid";
-                     if (discountedFee === 0) requestedTermRecord.payed_date = new Date();
+
+                if (!requestedTermRecord) {
+                    requestedTermRecord = await StudentFees.create({
+                        student: student,
+                        bill_id: discountedFee === 0 ? billId : null,
+                        fees: originalFee,
+                        discount: discount || 0,
+                        discounted_amount: discountedFee,
+                        paid_amount: 0,
+                        method: discountedFee === 0 ? method : null,
+                        term: term,
+                        payed_date: discountedFee === 0 ? new Date() : null,
+                        status: discountedFee === 0 ? "paid" : "not paid"
+                    });
+                } else {
+                    // If it exists, update with any discount applied now
+                    requestedTermRecord.fees = originalFee;
+                    requestedTermRecord.discount = discount || 0;
+                    requestedTermRecord.discounted_amount = discountedFee;
+                    
+                    if (requestedTermRecord.paid_amount >= discountedFee || discountedFee === 0) {
+                         requestedTermRecord.status = "paid";
+                         if (discountedFee === 0) requestedTermRecord.payed_date = new Date();
+                    }
+                    await requestedTermRecord.save();
                 }
-                await requestedTermRecord.save();
             }
 
             // Now get all unpaid terms to distribute payment
@@ -141,6 +158,14 @@ const paymentController = {
                         record.method = method;
                     }
 
+                    await PaymentTransaction.create({
+                        student_fee_id: record.id,
+                        bill_id: billId,
+                        amount_paid: amountNeeded,
+                        method: method,
+                        payed_date: new Date()
+                    });
+
                     remainingPayment -= amountNeeded;
                 } else {
                     // Pay partially
@@ -152,6 +177,15 @@ const paymentController = {
                         record.bill_id = billId;
                         record.method = method;
                     }
+
+                    await PaymentTransaction.create({
+                        student_fee_id: record.id,
+                        bill_id: billId,
+                        amount_paid: remainingPayment,
+                        method: method,
+                        payed_date: new Date()
+                    });
+
                     remainingPayment = 0;
                 }
                 await record.save();
@@ -261,7 +295,12 @@ const paymentController = {
                 include: [{
                     model: StudentFees,
                     as: 'feesTStudent',
-                    attributes: ['id', 'term', 'bill_id', 'payed_date', 'fees', 'discount', 'discounted_amount', 'paid_amount', 'method', 'status', 'createdAt']
+                    attributes: ['id', 'term', 'bill_id', 'payed_date', 'fees', 'discount', 'discounted_amount', 'paid_amount', 'method', 'status', 'createdAt'],
+                    include: [{
+                        model: PaymentTransaction,
+                        as: 'transactions',
+                        attributes: ['id', 'bill_id', 'amount_paid', 'method', 'payed_date']
+                    }]
                 }],
                 attributes: ['id', 'first_name', 'last_name', 'register_no', 'religion', 'thired_or_upper', 'teacher_child', 'class', 'arrears']
             });

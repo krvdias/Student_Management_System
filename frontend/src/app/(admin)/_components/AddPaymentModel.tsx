@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react'
 import { PaymentForm, PayData, feesTStudent, Student } from '@/constants/types'
 import { getPayment, getFees, searchStudents, getTermConfigs } from '@/service/adminRoutes'
+import PaymentHistoryModal from './PaymentHistoryModal'
 
 interface AddPaymentModalProps {
     isOpen: boolean
@@ -28,13 +29,11 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
     const [payments, setPayments] = useState<feesTStudent[]>([]);
     const [studentData, setStudentData] = useState<PayData | null>(null);
     const [loading, setLoading] = useState(false);
-    const [currentPage, setCurrentPage] = useState(1);
-    const [totalPages, setTotalPages] = useState(1);
+    const [isHistoryOpen, setIsHistoryOpen] = useState(false);
     const [amount, setAmount] = useState<number>(0);
     const [serviceCharge, setServiceCharge] = useState<number>(0);
     const [discountedAmount, setDiscountedAmount] = useState<number>(0);
     const [terms, setTerms] = useState<string[]>(["1st Term", "2nd Term", "3rd Term"]);
-    const itemsPerPage = 3;
 
     const fetchTerms = async (classId?: number | null) => {
         try {
@@ -106,8 +105,6 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
                 
                 const paymentList = response.data.data.feesTStudent || [];
                 setPayments(paymentList);
-                setTotalPages(Math.ceil(paymentList.length / itemsPerPage))
-                setCurrentPage(1) 
 
                 // Pre-fill form if there's an unpaid/pending payment
                 const pendingPayment = paymentList.find((p: feesTStudent) => 
@@ -233,11 +230,6 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
         }
     };
 
-    const paginatedPayments = Array.isArray(payments) ? payments.slice(
-        (currentPage - 1) * itemsPerPage,
-        currentPage * itemsPerPage
-    ) : [];
-
     // Function to render discount description with different colors
     const renderDiscountDescription = () => {
         if (!studentData) return null;
@@ -286,9 +278,16 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
     const title = isAddMode ? 'Payment Update' : 'Payment Update';
 
     return (
-        <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50">
-            <div className="bg-white p-6 rounded-3xl shadow-lg w-full max-w-4xl max-h-[100vh] overflow-y-auto">
-                <div className='flex justify-between items-center mb-2'>
+        <div className="fixed inset-0 bg-black/30 flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-3xl shadow-lg w-full max-w-4xl max-h-[90vh] overflow-hidden relative flex flex-col">
+                <div className="relative flex-1 overflow-hidden h-full">
+                    <div 
+                        className={`flex w-[200%] h-full transition-transform duration-500 ease-in-out`}
+                        style={{ transform: isHistoryOpen ? 'translateX(-50%)' : 'translateX(0)' }}
+                    >
+                        {/* LEFT SIDE: FORM */}
+                        <div className="w-1/2 p-6 overflow-y-auto h-full relative">
+                            <div className='flex justify-between items-center mb-2'>
                     <h2 className="text-2xl font-semibold">{title}</h2>
                     <button 
                         onClick={onClose}
@@ -341,10 +340,14 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
                         ) : null}
                         <div className='text-xl font-bold mt-2 text-purple-700'>
                             {(() => {
+                                if (formData.payment_type === 'arrears') {
+                                    const arrears = studentData?.arrears || 0;
+                                    return `Arrears Due: Rs. ${Math.max(0, arrears).toFixed(2)}`;
+                                }
                                 const selectedTermPayment = payments.find(p => p.term === formData.term);
-                                const isTermPaid = selectedTermPayment?.status.toLowerCase() === 'paid';
+                                const isTermInDatabase = !!selectedTermPayment;
                                 const arrears = studentData?.arrears || 0;
-                                const currentTermFee = isTermPaid ? 0 : (typeof discountedAmount === 'number' ? discountedAmount : 0);
+                                const currentTermFee = isTermInDatabase ? 0 : (typeof discountedAmount === 'number' ? discountedAmount : 0);
                                 const totalDue = Math.max(0, currentTermFee + arrears);
                                 return `Total Due: Rs. ${totalDue.toFixed(2)}`;
                             })()}
@@ -434,6 +437,7 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
                                 />
                             </div>
 
+                            {formData.payment_type !== 'arrears' && (
                             <div>
                                 <label className="block text-sm font-medium">
                                 Discount*
@@ -476,6 +480,7 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
                                     </label>
                                 </div>
                             </div>
+                            )}
 
                             <div>
                                 <label className="block text-sm font-medium">
@@ -487,7 +492,7 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
                                             type="radio" 
                                             name="payment_type" 
                                             value="full" 
-                                            checked={formData.payment_type !== 'partial'} 
+                                            checked={formData.payment_type !== 'partial' && formData.payment_type !== 'arrears'} 
                                             onChange={handleInputChange}
                                             className="mr-2 text-blue-600"
                                         />
@@ -504,24 +509,45 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
                                         />
                                         Partial Payment
                                     </label>
+                                    {studentData?.arrears && studentData.arrears > 0 ? (
+                                        <label className="flex items-center text-sm">
+                                            <input 
+                                                type="radio" 
+                                                name="payment_type" 
+                                                value="arrears" 
+                                                checked={formData.payment_type === 'arrears'} 
+                                                onChange={(e) => {
+                                                    handleInputChange(e);
+                                                    if (studentData?.arrears) {
+                                                        handleInputChange({
+                                                            target: { name: 'amount_paid', value: studentData.arrears.toString(), type: 'number' }
+                                                        } as any);
+                                                    }
+                                                }}
+                                                className="mr-2 text-blue-600"
+                                            />
+                                            Arrears Only
+                                        </label>
+                                    ) : null}
                                 </div>
                             </div>
 
-                            {formData.payment_type === 'partial' && (
+                            {(formData.payment_type === 'partial' || formData.payment_type === 'arrears') && (
                                 <div>
                                     <label className="block text-sm font-medium">
                                     Amount Paying Now*
                                     </label>
-                                    <p className="text-xs text-gray-500">Enter partial amount</p>
+                                    <p className="text-xs text-gray-500">Enter {formData.payment_type === 'arrears' ? 'arrears ' : 'partial '}amount</p>
                                     <input
                                     type="number"
                                     name="amount_paid"
                                     min="1"
+                                    max={formData.payment_type === 'arrears' && studentData?.arrears ? studentData.arrears : undefined}
                                     value={formData.amount_paid || ''}
                                     onChange={handleInputChange}
                                     className="w-full px-3 py-1 text-sm border-3 border-yellow-400 rounded-lg focus:ring-0 focus:border-yellow-500 focus:outline-none"
                                     placeholder="Amount"
-                                    required={formData.payment_type === 'partial'}
+                                    required={formData.payment_type === 'partial' || formData.payment_type === 'arrears'}
                                     />
                                 </div>
                             )}
@@ -544,108 +570,29 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
                         {isSubmitting ? 'Processing...' : (formData.billId || formData.term ? 'Update Payment' : 'Add Payment')}
                         </button>
                     </div>
-                </form>
 
-                <div className='bg-white rounded-xl shadow-lg overflow-hidden border border-gray-200'>
-                    <div className='overflow-x-auto'>
-                        <table className='min-w-full divide-y divide-gray-200'>
-                            <thead className='bg-yellow-400/70'>
-                                <tr>
-                                <th className='px-4 py-2 text-center text-sm font-medium text-black tracking-wider'>Term</th>
-                                <th className='px-4 py-2 text-center text-sm font-medium text-black tracking-wider'>Bill ID</th>
-                                <th className='px-4 py-2 text-center text-sm font-medium text-black tracking-wider'>Payment Date</th>
-                                <th className='px-4 py-2 text-center text-sm font-medium text-black tracking-wider'>Amount</th>
-                                <th className='px-4 py-2 text-center text-sm font-medium text-black tracking-wider'>Method</th>
-                                <th className='px-4 py-2 text-center text-sm font-medium text-black tracking-wider'>Status</th>
-                                </tr>
-                            </thead>
-                            <tbody className='bg-white divide-y divide-gray-200'>
-                                {loading ? (
-                                <tr>
-                                    <td colSpan={6} className='px-6 py-4 text-center'>
-                                    Loading...
-                                    </td>
-                                </tr>
-                                ) : paginatedPayments.length > 0 ? (
-                                paginatedPayments.map((payment) => (
-                                    payment && (
-                                    <tr key={payment.id} className='hover:bg-gray-50'>
-                                        <td className='px-4 py-3 text-center whitespace-nowrap text-sm text-gray-900'>{payment.term || 'N/A'}</td>
-                                        <td className='px-4 py-3 text-center whitespace-nowrap text-sm text-gray-900'>
-                                            {payment.bill_id || 'Not Available'}
-                                        </td>
-                                        <td className='px-4 py-3 text-center whitespace-nowrap text-sm text-gray-900'>
-                                            {payment.payed_date ? new Date(payment.payed_date).toLocaleDateString() : 'Not Available'}
-                                        </td>
-                                        <td className='px-4 py-3 text-center whitespace-nowrap text-sm text-gray-900'>
-                                            {payment.fees !== null && payment.fees !== undefined ? `Rs. ${payment.fees}` : 'Not Available'}
-                                        </td>
-                                        <td className='px-4 py-3 text-center whitespace-nowrap text-sm text-gray-900 capitalize'>
-                                            {payment.method || 'Not Available'}
-                                        </td>
-                                        <td className='px-4 py-3 text-center whitespace-nowrap text-sm font-medium'>
-                                            {payment.status ? (
-                                                <span className={`px-3 py-2 rounded-xl text-xs font-medium capitalize ${
-                                                payment.status.toLowerCase() === 'paid' 
-                                                    ? 'bg-green-200 text-green-800' 
-                                                    : payment.status.toLowerCase() === 'pending' 
-                                                    ? 'bg-yellow-200 text-yellow-800' 
-                                                    : payment.status.toLowerCase() === 'partial paid' || payment.status.toLowerCase() === 'partial'
-                                                    ? 'bg-orange-200 text-orange-800'
-                                                    : payment.status.toLowerCase() === 'not paid' || payment.status.toLowerCase() === 'not payed'
-                                                        ? 'bg-red-200 text-red-800'
-                                                        : 'bg-gray-100 text-gray-800'
-                                                }`}>
-                                                {payment.status.toUpperCase()}
-                                                </span>
-                                            ) : (
-                                                <span className="text-gray-500">Not Available</span>
-                                            )}
-                                        </td>
-                                    </tr>
-                                    )
-                                ))
-                                ) : (
-                                <tr>
-                                    <td colSpan={6} className='px-6 py-4 text-center text-sm text-black'>
-                                    No payments found
-                                    </td>
-                                </tr>
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-                      
-                {payments.length > 0 && (
-                <div className='hidden sm:flex-1 sm:flex sm:items-center sm:justify-between'>
-                    <div>
-                        <p className='text-sm text-gray-700'>
-                        Showing <span className='font-medium'>{(currentPage - 1) * itemsPerPage + 1}</span> to{' '}
-                        <span className='font-medium'>
-                            {Math.min(currentPage * itemsPerPage, payments.length)}
-                        </span>{' '}
-                        of <span className='font-medium'>{payments.length}</span> results
-                        </p>
-                    </div>
-                    <div className='flex-1 flex justify-end mt-2 gap-1'>
+                    <div className="mt-4">
                         <button
-                        onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
-                        disabled={currentPage === 1}
-                        className='relative inline-flex items-center px-6 py-1 text-sm font-semibold rounded-l-lg text-white bg-[#1346DD] hover:bg-blue-700 shadow-lg'
+                            type="button"
+                            onClick={() => setIsHistoryOpen(true)}
+                            className="w-full py-2 bg-gray-100 text-gray-700 rounded-lg font-semibold hover:bg-gray-200 transition-colors border border-gray-300 shadow-sm flex items-center justify-center gap-2"
                         >
-                            &lt;
-                        </button>
-                        <button
-                        onClick={() => setCurrentPage((prev) => Math.min(prev + 1, totalPages))}
-                        disabled={currentPage === totalPages}
-                        className='relative inline-flex items-center px-6 py-1 text-sm font-semibold rounded-r-lg text-white bg-[#1346DD] hover:bg-blue-700 shadow-lg'
-                        >
-                        &gt;
+                            <span>View Payment History</span>
                         </button>
                     </div>
+                </form>
+                        </div>
+                        
+                        {/* RIGHT SIDE: HISTORY */}
+                        <div className="w-1/2 p-6 overflow-y-auto h-full bg-gray-50 border-l relative">
+                            <PaymentHistoryModal 
+                                payments={payments}
+                                studentData={studentData}
+                                onClose={() => setIsHistoryOpen(false)}
+                            />
+                        </div>
+                    </div>
                 </div>
-                )}
             </div>
         </div>
     )

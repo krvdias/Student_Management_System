@@ -8,6 +8,7 @@ const Avarage = require('./AvarageModel');
 const Fees = require('./FeesModel');
 const StudentFees = require('./StudentFeesModel');
 const TermConfig = require('./TermConfigModel');
+const PaymentTransaction = require('./PaymentTransactionModel');
 
 //Define Associations
 Students.belongsTo(Class, { foreignKey: "class", as: "classStudent"});
@@ -36,4 +37,7 @@ Students.hasMany(StudentFees, { foreignKey: "student", as: "feesTStudent"});
 Class.hasOne(TermConfig, { foreignKey: "class_id", as: "termConfigClass"});
 TermConfig.belongsTo(Class, { foreignKey: "class_id", as: "classTermConfig"});
 
-module.exports = {Students, Teachers, Class, Subjects, Marks, GPA, Avarage, Fees, StudentFees, TermConfig};
+StudentFees.hasMany(PaymentTransaction, { foreignKey: 'student_fee_id', as: 'transactions' });
+PaymentTransaction.belongsTo(StudentFees, { foreignKey: 'student_fee_id', as: 'feeRecord' });
+
+module.exports = {Students, Teachers, Class, Subjects, Marks, GPA, Avarage, Fees, StudentFees, TermConfig, PaymentTransaction};
