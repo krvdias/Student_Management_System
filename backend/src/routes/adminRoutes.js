@@ -13,6 +13,7 @@ const feesController = require('../controllers/feesController');
 const paymentController = require('../controllers/paymentController');
 const notificationController = require('../controllers/notificationController');
 const termConfigController = require('../controllers/termConfigController');
+const userManagementController = require('../controllers/userManagementController');
 
 //Auth routes
 router.post('/login', authController.login);
@@ -82,6 +83,7 @@ router.post('/addPayment', authMiddleware.verifyAdminUser, paymentController.add
 router.post('/searchPayment', authMiddleware.verifyAdminUser, paymentController.searchPayment);
 router.get('/getPayment/:id', authMiddleware.verifyAdminUser, paymentController.getStudentPayments);
 router.post('/payments/sync', authMiddleware.verifyAdminUser, paymentController.syncPayments);
+router.get('/getNextBillId', authMiddleware.verifyAdminUser, paymentController.getNextBillId);
 
 //Notification routes
 router.get('/getNotifications/:id', authMiddleware.verifyAdminUser, notificationController.getNotifications);
@@ -92,5 +94,11 @@ router.post('/addTermConfig', authMiddleware.verifyAdminUser, termConfigControll
 router.post('/getTermConfigs', authMiddleware.verifyAdminUser, termConfigController.getTermConfigs);
 router.put('/editTermConfig/:id', authMiddleware.verifyAdminUser, termConfigController.editTermConfig);
 router.delete('/deleteTermConfig/:id', authMiddleware.verifyAdminUser, termConfigController.deleteTermConfig);
+
+//User Management routes (superadmin only)
+router.get('/users', authMiddleware.verifySuperAdmin, userManagementController.getAllAdmins);
+router.post('/users/create', authMiddleware.verifySuperAdmin, userManagementController.createAdmin);
+router.put('/users/:id/permissions', authMiddleware.verifySuperAdmin, userManagementController.updateAdminPermissions);
+router.delete('/users/:id', authMiddleware.verifySuperAdmin, userManagementController.deleteAdmin);
 
 module.exports = router;

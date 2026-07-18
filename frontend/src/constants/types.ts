@@ -347,6 +347,7 @@ export interface PayData {
   thired_or_upper: boolean;
   teacher_child: boolean;
   class?: number;
+  class_name?: string | null;
   arrears?: number;
   feesTStudent: feesTStudent[];
 }

@@ -49,7 +49,9 @@ export default function Register() {
     confirmPassword: ''
   });
   const [isSubmit, setIsSubmit] = useState(false);
-    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const [errorMessage, setErrorMessage] = useState('');
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     
     // Type assertion for name since we know it matches our form fields
@@ -60,6 +62,8 @@ export default function Register() {
         [fieldName]: value
     }));
     
+    if (errorMessage) setErrorMessage('');
+
     // Clear error when user types
     if (errors[fieldName as keyof FormErrors]) {
         setErrors(prev => ({
@@ -118,25 +122,30 @@ export default function Register() {
     return isValid;
   };
 
-  const handleSubmit = async () => {
-    
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
     setIsSubmit(true);
+    setErrorMessage('');
     if (validateForm()) {
         try {
             const response = await adminRegister(formData);
 
-            if (response.data) {
-                toast.success('Successfully Register');
+            if (response.data && response.data.success) {
                 router.push('/');
                 setIsSubmit(false);
             } else {
-                toast.error('Can`t Register Please try again');
+                setErrorMessage('Can`t Register Please try again');
                 setIsSubmit(false);
             }
-        } catch (error) {
-            console.log('Somthing Wrong', error);
+        } catch (error: any) {
+            const msg =
+              error?.response?.data?.message ||
+              'Something went wrong. Please try again.';
+            setErrorMessage(msg);
             setIsSubmit(false);
         }
+    } else {
+        setIsSubmit(false);
     }
   };
 
@@ -176,6 +185,16 @@ export default function Register() {
 
         {/* Registration Title */}
         <h1 className="text-6xl font-bold text-gray-800 mb-6 text-center">Register</h1>
+
+        {/* Inline Error Message */}
+        {errorMessage && (
+          <div className="mb-4 flex items-center gap-2 bg-red-50 border border-red-300 text-red-700 text-sm font-medium rounded-lg px-4 py-3">
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 flex-shrink-0" viewBox="0 0 20 20" fill="currentColor">
+              <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+            </svg>
+            {errorMessage}
+          </div>
+        )}
 
         {/* Registration Form */}
         <form className="space-y-4" onSubmit={handleSubmit}>

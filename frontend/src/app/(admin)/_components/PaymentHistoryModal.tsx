@@ -6,9 +6,10 @@ interface PaymentHistoryModalProps {
   payments: feesTStudent[];
   studentData: any;
   onClose: () => void;
+  onPrintBill?: (transactionData: any, paymentData: feesTStudent) => void;
 }
 
-const PaymentHistoryModal: React.FC<PaymentHistoryModalProps> = ({ payments, studentData, onClose }) => {
+const PaymentHistoryModal: React.FC<PaymentHistoryModalProps> = ({ payments, studentData, onClose, onPrintBill }) => {
   const [currentPage, setCurrentPage] = useState(1);
   const [expandedRows, setExpandedRows] = useState<number[]>([]);
   const itemsPerPage = 5;
@@ -95,7 +96,9 @@ const PaymentHistoryModal: React.FC<PaymentHistoryModalProps> = ({ payments, stu
                           <td className='px-4 py-3 text-center whitespace-nowrap text-sm'>
                             {(() => {
                               const paid = Number(payment.paid_amount || 0);
-                              const due = Number(payment.discounted_amount || payment.fees || 0);
+                              const due = payment.discounted_amount !== null && payment.discounted_amount !== undefined 
+                                ? Number(payment.discounted_amount) 
+                                : Number(payment.fees || 0);
                               const remaining = due - paid;
                               if (payment.status?.toLowerCase() === 'paid') {
                                 return <span className="text-green-700 font-semibold">Rs. {paid.toLocaleString()}</span>;
@@ -162,7 +165,16 @@ const PaymentHistoryModal: React.FC<PaymentHistoryModalProps> = ({ payments, stu
                                         <td className="px-4 py-1.5 text-center text-gray-400">–</td>
                                         <td className="px-4 py-1.5 text-center text-green-700 font-bold">+ Rs. {Number(tx.amount_paid).toLocaleString()}</td>
                                         <td className="px-4 py-1.5 text-center text-gray-700">{tx.method || '–'}</td>
-                                        <td className="px-4 py-1.5 text-center text-gray-400">–</td>
+                                        <td className="px-4 py-1.5 text-center">
+                                          {onPrintBill && (
+                                            <button 
+                                              onClick={() => onPrintBill(tx, payment)}
+                                              className="text-xs bg-blue-100 hover:bg-blue-200 text-blue-700 px-2 py-1 rounded font-medium transition-colors"
+                                            >
+                                              Print Bill
+                                            </button>
+                                          )}
+                                        </td>
                                       </tr>
                                     ))}
                                 </tbody>

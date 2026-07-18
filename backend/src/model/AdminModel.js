@@ -29,6 +29,26 @@ const Admin = sequelize.define('Admin', {
     refresh_token: {
         type: DataTypes.STRING,
         allowNull: true
+    },
+    role: {
+        type: DataTypes.ENUM('superadmin', 'admin'),
+        allowNull: false,
+        defaultValue: 'admin'
+    },
+    permissions: {
+        type: DataTypes.JSON,
+        allowNull: true,
+        defaultValue: {
+            home: false,
+            students: false,
+            oldStudents: false,
+            teachers: false,
+            marks: false,
+            classSubject: false,
+            payments: false,
+            termConfig: false,
+            userManagement: false
+        }
     }
 }, {
     tableName: 'sms_admins',

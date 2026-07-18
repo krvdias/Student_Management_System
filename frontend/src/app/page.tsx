@@ -8,8 +8,7 @@ import Image from 'next/image';
 import { logo } from '@/resource/logo';
 import { main } from '@/resource/image';
 import { adminLogin } from '@/service/adminRoutes';
-import { setAuthToken, setRefreshToken, setUserName, setUserId } from '@/utils/auth';
-import { toast } from 'react-toastify';
+import { setAuthToken, setRefreshToken, setUserName, setUserId, setUserRole, setUserPermissions } from '@/utils/auth';
 import { useRouter } from 'next/navigation';
 
 export default function Login() {
@@ -19,9 +18,13 @@ export default function Login() {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmit, setIsSubmit] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
   const router = useRouter();
+
   const handleInputChange = (e: { target: { name: any; value: any; type: any; checked: any; }; }) => {
     const { name, value, type, checked } = e.target;
+    // Clear error when user starts typing
+    if (errorMessage) setErrorMessage('');
     setFormData(prev => ({
       ...prev,
       [name]: type === 'checkbox' ? checked : value
@@ -31,6 +34,7 @@ export default function Login() {
   const handleSubmit = async (e: { preventDefault: () => void; }) => {
     e.preventDefault();
     setIsSubmit(true);
+    setErrorMessage('');
     try {
       const response = await adminLogin(formData);
 
@@ -38,16 +42,19 @@ export default function Login() {
         setUserId(response.data.id);
         setUserName(response.data.username);
         setAuthToken(response.data.accessToken);
-        setRefreshToken(response.data.RefreshToken);
-        toast.success('Successfully Login');
+        setRefreshToken(response.data.refreshToken);
+        setUserRole(response.data.role || 'admin');
+        setUserPermissions(response.data.permissions || {});
         router.push('/Home');
-        setIsSubmit(false);
       } else {
-        toast.error('Invalid credentials. Please try again.');
+        setErrorMessage('Invalid credentials. Please try again.');
         setIsSubmit(false);
       }
-    } catch (error) {
-      console.log('Somthing wrong', error);
+    } catch (error: any) {
+      const msg =
+        error?.response?.data?.message ||
+        'Something went wrong. Please try again.';
+      setErrorMessage(msg);
       setIsSubmit(false);
     }
   };
@@ -81,6 +88,16 @@ export default function Login() {
 
         {/* Login Title */}
         <h1 className="text-6xl font-bold text-gray-800 mb-6 text-center">Login</h1>
+
+        {/* Inline Error Message */}
+        {errorMessage && (
+          <div className="mb-4 flex items-center gap-2 bg-red-50 border border-red-300 text-red-700 text-sm font-medium rounded-lg px-4 py-3">
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 flex-shrink-0" viewBox="0 0 20 20" fill="currentColor">
+              <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+            </svg>
+            {errorMessage}
+          </div>
+        )}
 
         {/* Login Form */}
         <form className="space-y-4" onSubmit={handleSubmit}>
@@ -147,23 +164,23 @@ export default function Login() {
               href="/ForgetPassword" 
               className="text-sm text-blue-600 hover:text-blue-500"
             >
-              Forget Password
+              Forgot Password
             </Link>
           </div>
 
           {/* Sign In Button */}
           <button
             type="submit"
-            className="w-full py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-full focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
+            className="w-full py-2 px-4 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-full focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
             disabled={isSubmit}
           >
-            {isSubmit ? 'Signing ...' : 'Sign In'}
+            {isSubmit ? 'Signing in...' : 'Sign In'}
           </button>
 
           {/* Sign Up Link */}
           <div className="text-center pt-2">
             <p className="text-xs text-gray-600">
-              Don`t you have an account{' '}
+              Don&apos;t you have an account{' '}
               <Link 
                 href="/Register" 
                 className="font-medium text-blue-600 hover:text-blue-500"

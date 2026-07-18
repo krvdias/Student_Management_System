@@ -54,16 +54,38 @@ class App {
 
     async initializeAdmin() {
         try {
-            const adminExists = await Admin.findOne({ where: { username: 'admin' } });
-            if (!adminExists) {
-                await Admin.create({
-                    username: 'admin',
-                    password: 'admin123',
-                    email: 'admin@example.com'
-                });
-                console.log('Default admin user created');
+            // Check if ANY superadmin exists in the system
+            const superAdminExists = await Admin.findOne({ where: { role: 'superadmin' } });
+            
+            if (!superAdminExists) {
+                // Make sure the username 'admin' isn't already taken by a regular user
+                const adminUsernameTaken = await Admin.findOne({ where: { username: 'admin' } });
+                
+                if (!adminUsernameTaken) {
+                    await Admin.create({
+                        username: 'admin',
+                        password: 'admin123',
+                        email: 'admin@example.com',
+                        role: 'superadmin',
+                        permissions: {
+                            home: true,
+                            students: true,
+                            oldStudents: true,
+                            teachers: true,
+                            marks: true,
+                            classSubject: true,
+                            payments: true,
+                            termConfig: true,
+                            userManagement: true
+                        }
+                    });
+                    console.log('Default superadmin user created');
+                } else {
+                    console.log('Username "admin" is taken by a regular admin. Skipping default superadmin creation.');
+                }
+            } else {
+                console.log('A superadmin already exists. Skipping default creation.');
             }
-            console.log('Admin is Exist');
         } catch (error) {
             console.error('Error creating admin user:', error);
             throw error;

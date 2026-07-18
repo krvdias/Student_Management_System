@@ -9,11 +9,13 @@ interface AddPaymentModalProps {
     isOpen: boolean
     isSubmitting: boolean
     onClose: () => void
-    onSubmit: (e: React.FormEvent) => Promise<void>
+    onSubmit: (e: React.FormEvent, discountedAmount: number, actualPayAmount: number, serviceCharge: number) => Promise<void>
     formData: PaymentForm
     handleInputChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void
     isAddMode: boolean
     studentId: number | null
+    lockedTerm?: string
+    onPrintBill?: (tx: any, payment: any, studentData: any, serviceCharge?: number) => void
 }
 
 const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
@@ -24,7 +26,9 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
   formData,
   handleInputChange,
   isAddMode,
-  studentId
+  studentId,
+  lockedTerm,
+  onPrintBill
 }) => {
     const [payments, setPayments] = useState<feesTStudent[]>([]);
     const [studentData, setStudentData] = useState<PayData | null>(null);
@@ -97,7 +101,12 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
         if (!id) return;
         
         try {
-            setLoading(true)
+            setLoading(true);
+            // Reset stale data immediately so the button is correctly disabled
+            // while the fresh data loads from the database
+            setPayments([]);
+            setStudentData(null);
+
             const response = await getPayment(id);
             if (response.data.success) {
                 setStudentData(response.data.data);
@@ -106,19 +115,28 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
                 const paymentList = response.data.data.feesTStudent || [];
                 setPayments(paymentList);
 
-                // Pre-fill form if there's an unpaid/pending payment
-                const pendingPayment = paymentList.find((p: feesTStudent) => 
-                    ['pending', 'not paid', 'not payed'].includes(p.status.toLowerCase())
-                );
+                // Pre-fill form if there's a target payment
+                let targetPayment = null;
+                if (lockedTerm) {
+                    targetPayment = paymentList.find((p: feesTStudent) => p.term === lockedTerm);
+                } else {
+                    targetPayment = paymentList.find((p: feesTStudent) => 
+                        ['pending', 'not paid', 'not payed', 'partial paid', 'partial'].includes(p.status.toLowerCase())
+                    );
+                }
 
-                if (pendingPayment) {
+                if (targetPayment) {
                     // Update form data in parent through handleInputChange
                     // We simulate event objects to use the existing handler
                     const updates = [
-                        { name: 'billId', value: pendingPayment.bill_id || '' },
-                        { name: 'term', value: pendingPayment.term || '' },
-                        { name: 'method', value: pendingPayment.method || '' },
+                        { name: 'term', value: targetPayment.term || '' },
+                        { name: 'method', value: targetPayment.method || '' },
                     ];
+                    
+                    if (['partial paid', 'partial'].includes(targetPayment.status.toLowerCase())) {
+                        updates.push({ name: 'payment_type', value: 'arrears' });
+                        updates.push({ name: 'discount', value: '0' });
+                    }
 
                     updates.forEach(update => {
                         handleInputChange({
@@ -133,7 +151,7 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
         } catch (error) {
             console.error('Error fetching payment:', error);
         } finally {
-            setLoading(false)
+            setLoading(false);
         }
     };
 
@@ -347,15 +365,49 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
                                 const selectedTermPayment = payments.find(p => p.term === formData.term);
                                 const isTermInDatabase = !!selectedTermPayment;
                                 const arrears = studentData?.arrears || 0;
-                                const currentTermFee = isTermInDatabase ? 0 : (typeof discountedAmount === 'number' ? discountedAmount : 0);
-                                const totalDue = Math.max(0, currentTermFee + arrears);
+
+                                // If the term exists in DB with a partial payment,
+                                // the real remaining balance is already captured in student.arrears.
+                                // Do NOT add discountedAmount again — that would double-count.
+                                let totalDue: number;
+                                if (isTermInDatabase) {
+                                    // Term exists: only the arrears (remaining balance) is owed
+                                    totalDue = Math.max(0, arrears);
+                                } else {
+                                    // New term: fee + any prior arrears
+                                    const currentTermFee = typeof discountedAmount === 'number' ? discountedAmount : 0;
+                                    totalDue = Math.max(0, currentTermFee + arrears);
+                                }
                                 return `Total Due: Rs. ${totalDue.toFixed(2)}`;
                             })()}
                         </div>
+                        {payments.find(p => p.term === formData.term)?.status?.toLowerCase() === 'paid' && (
+                            <div className='text-sm font-bold mt-2 text-green-600 bg-green-100 p-2 rounded'>
+                                This term is already fully paid.
+                            </div>
+                        )}
                     </div>
                 </div>
 
-                <form onSubmit={onSubmit}>
+                <form onSubmit={(e) => {
+                    // Determine the actual amount that will be collected:
+                    // - partial/arrears: the user-entered amount
+                    // - full payment on existing (partial-paid) term: only the remaining arrears
+                    // - full payment on new term: the full discountedAmount
+                    const selectedTermPayment = payments.find(p => p.term === formData.term);
+                    const isTermInDatabase = !!selectedTermPayment;
+                    let actualPayAmount: number;
+                    if (formData.payment_type === 'partial' || formData.payment_type === 'arrears') {
+                        actualPayAmount = Number(formData.amount_paid) || 0;
+                    } else if (isTermInDatabase) {
+                        // Settling remaining balance of a partially-paid term
+                        actualPayAmount = Math.max(0, studentData?.arrears || 0);
+                    } else {
+                        // Brand-new term full payment
+                        actualPayAmount = discountedAmount;
+                    }
+                    onSubmit(e, discountedAmount, actualPayAmount, serviceCharge);
+                }}>
                     <div className='grid grid-cols-1 md:grid-cols-2 gap-5'>
                         {/* Left Column */}
                         <div className="space-y-1">
@@ -385,9 +437,10 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
                                     name="term"
                                     value={formData.term || ''}
                                     onChange={handleInputChange}
-                                    className="w-full px-3 py-1 text-sm border-3 border-yellow-400 rounded-lg focus:ring-0 focus:border-yellow-500 focus:outline-none"
+                                    className={`w-full px-3 py-1 text-sm border-3 border-yellow-400 rounded-lg focus:ring-0 focus:border-yellow-500 focus:outline-none ${lockedTerm ? 'bg-gray-100 cursor-not-allowed' : ''}`}
                                     aria-label='term'
                                     required
+                                    disabled={!!lockedTerm}
                                     >
                                     <option value="">Select Term</option>
                                     {terms.map((t, index) => (
@@ -541,8 +594,19 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
                                     <input
                                     type="number"
                                     name="amount_paid"
-                                    min="1"
-                                    max={formData.payment_type === 'arrears' && studentData?.arrears ? studentData.arrears : undefined}
+                                    min={1}
+                                    max={(() => {
+                                        if (formData.payment_type === 'arrears' && studentData?.arrears) {
+                                            return studentData.arrears;
+                                        }
+                                        if (formData.payment_type === 'partial') {
+                                            const due = typeof discountedAmount === 'number' ? discountedAmount : 0;
+                                            const arrears = studentData?.arrears || 0;
+                                            const total = due + arrears;
+                                            return total > 0 ? total : undefined;
+                                        }
+                                        return undefined;
+                                    })()}
                                     value={formData.amount_paid || ''}
                                     onChange={handleInputChange}
                                     className="w-full px-3 py-1 text-sm border-3 border-yellow-400 rounded-lg focus:ring-0 focus:border-yellow-500 focus:outline-none"
@@ -564,8 +628,20 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
                         </button>
                         <button
                             type="submit"
-                            className="w-full py-1.5 text-sm font-medium bg-[#1346DD] text-white rounded-lg hover:bg-blue-800 shadow-lg transition-colors"
-                            disabled={isSubmitting}
+                            className={`w-full py-1.5 text-sm font-medium text-white rounded-lg shadow-lg transition-colors ${
+                                (loading ||
+                                 isSubmitting || 
+                                 payments.find(p => p.term === formData.term)?.status?.toLowerCase() === 'paid' ||
+                                 Number(payments.find(p => p.term === formData.term)?.discount) === 100)
+                                ? 'bg-gray-400 cursor-not-allowed'
+                                : 'bg-[#1346DD] hover:bg-blue-800'
+                            }`}
+                            disabled={
+                                loading ||
+                                isSubmitting || 
+                                payments.find(p => p.term === formData.term)?.status?.toLowerCase() === 'paid' ||
+                                Number(payments.find(p => p.term === formData.term)?.discount) === 100
+                            }
                         >
                         {isSubmitting ? 'Processing...' : (formData.billId || formData.term ? 'Update Payment' : 'Add Payment')}
                         </button>
@@ -589,6 +665,7 @@ const AddPaymentModal: React.FC<AddPaymentModalProps> = ({
                                 payments={payments}
                                 studentData={studentData}
                                 onClose={() => setIsHistoryOpen(false)}
+                                onPrintBill={onPrintBill ? (tx, payment) => onPrintBill(tx, payment, studentData, serviceCharge) : undefined}
                             />
                         </div>
                     </div>

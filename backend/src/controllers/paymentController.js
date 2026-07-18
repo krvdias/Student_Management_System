@@ -77,12 +77,30 @@ const paymentController = {
                 discountedFee = calculateFees(feeAmount, discount, discount_type, serviceCharge);
             }
 
+            // Check whether the selected term already has a record in the database
+            // This determines whether we're paying a new term vs. settling an existing partial payment
+            let existingTermRecord = null;
+            if (payment_type !== 'arrears') {
+                existingTermRecord = await StudentFees.findOne({
+                    where: { student, term: term }
+                });
+            }
+            const termAlreadyExists = !!existingTermRecord;
+
             // Determine pay amount (new money handed over)
-            let totalOwed = discountedFee + (existingStudent.arrears || 0);
+            // KEY FIX: If the term already exists (e.g. was partially paid), the student's
+            // `arrears` field already tracks ONLY the remaining balance for that term.
+            // Adding discountedFee on top would double-count the fee.
+            // Only add discountedFee to the calculation when creating a brand-new term record.
             let payAmount;
             if (payment_type === 'partial' || payment_type === 'arrears') {
                 payAmount = parseFloat(amount_paid);
+            } else if (termAlreadyExists) {
+                // Term exists → student.arrears already reflects the real remaining balance
+                payAmount = Math.max(0, existingStudent.arrears || 0);
             } else {
+                // Brand-new term → total owed = new term fee + any prior arrears
+                const totalOwed = discountedFee + (existingStudent.arrears || 0);
                 payAmount = Math.max(0, totalOwed);
             }
             if (isNaN(payAmount)) payAmount = 0;
@@ -93,13 +111,9 @@ const paymentController = {
 
             // For arrears-only: only distribute to already-existing unpaid terms (do NOT create/touch current term)
             if (payment_type !== 'arrears') {
-                // Find or create the requested term record
-                let requestedTermRecord = await StudentFees.findOne({
-                    where: { student, term: term }
-                });
-
-                if (!requestedTermRecord) {
-                    requestedTermRecord = await StudentFees.create({
+                if (!existingTermRecord) {
+                    // Create a new term record
+                    existingTermRecord = await StudentFees.create({
                         student: student,
                         bill_id: discountedFee === 0 ? billId : null,
                         fees: originalFee,
@@ -112,16 +126,25 @@ const paymentController = {
                         status: discountedFee === 0 ? "paid" : "not paid"
                     });
                 } else {
-                    // If it exists, update with any discount applied now
-                    requestedTermRecord.fees = originalFee;
-                    requestedTermRecord.discount = discount || 0;
-                    requestedTermRecord.discounted_amount = discountedFee;
-                    
-                    if (requestedTermRecord.paid_amount >= discountedFee || discountedFee === 0) {
-                         requestedTermRecord.status = "paid";
-                         if (discountedFee === 0) requestedTermRecord.payed_date = new Date();
+                    // Term already exists — only update discount info if it hasn't been partially paid yet.
+                    // If a partial payment exists, preserve the existing discounted_amount to avoid
+                    // recalculating balance incorrectly.
+                    const hasPartialPayment = existingTermRecord.paid_amount > 0;
+                    if (!hasPartialPayment) {
+                        existingTermRecord.fees = originalFee;
+                        existingTermRecord.discount = discount || 0;
+                        existingTermRecord.discounted_amount = discountedFee;
                     }
-                    await requestedTermRecord.save();
+
+                    const effectiveFee = hasPartialPayment
+                        ? parseFloat(existingTermRecord.discounted_amount)
+                        : discountedFee;
+
+                    if (existingTermRecord.paid_amount >= effectiveFee || effectiveFee === 0) {
+                        existingTermRecord.status = "paid";
+                        if (effectiveFee === 0) existingTermRecord.payed_date = new Date();
+                    }
+                    await existingTermRecord.save();
                 }
             }
 
@@ -260,7 +283,12 @@ const paymentController = {
                 include: [{
                     model: Student,
                     as: 'studentTFees',
-                    attributes: ['id', 'first_name', 'last_name', 'register_no']
+                    attributes: ['id', 'first_name', 'last_name', 'register_no'],
+                    include: [{
+                        model: Class,
+                        as: 'classStudent',
+                        attributes: ['id', 'name']
+                    }]
                 }],
                 attributes: ['id', 'term', 'bill_id', 'payed_date', 'fees', 'discount', 'discounted_amount', 'paid_amount', 'method', 'status', 'createdAt'],
                 order: [['createdAt', 'DESC']]
@@ -292,16 +320,23 @@ const paymentController = {
 
             const student = await Student.findOne({
                 where: { id },
-                include: [{
-                    model: StudentFees,
-                    as: 'feesTStudent',
-                    attributes: ['id', 'term', 'bill_id', 'payed_date', 'fees', 'discount', 'discounted_amount', 'paid_amount', 'method', 'status', 'createdAt'],
-                    include: [{
-                        model: PaymentTransaction,
-                        as: 'transactions',
-                        attributes: ['id', 'bill_id', 'amount_paid', 'method', 'payed_date']
-                    }]
-                }],
+                include: [
+                    {
+                        model: StudentFees,
+                        as: 'feesTStudent',
+                        attributes: ['id', 'term', 'bill_id', 'payed_date', 'fees', 'discount', 'discounted_amount', 'paid_amount', 'method', 'status', 'createdAt'],
+                        include: [{
+                            model: PaymentTransaction,
+                            as: 'transactions',
+                            attributes: ['id', 'bill_id', 'amount_paid', 'method', 'payed_date']
+                        }]
+                    },
+                    {
+                        model: Class,
+                        as: 'classStudent',
+                        attributes: ['id', 'name']
+                    }
+                ],
                 attributes: ['id', 'first_name', 'last_name', 'register_no', 'religion', 'thired_or_upper', 'teacher_child', 'class', 'arrears']
             });
             
@@ -318,6 +353,7 @@ const paymentController = {
                 thired_or_upper: student.thired_or_upper,
                 teacher_child: student.teacher_child,
                 class: student.class,
+                class_name: student.classStudent?.name || null,
                 arrears: student.arrears,
                 feesTStudent: student.feesTStudent || []
             };
@@ -330,6 +366,34 @@ const paymentController = {
         } catch (error) {
             console.error('Payment fetch error:', error);
             res.status(500).json({ message: 'Internal server error' });
+        }
+    },
+    async getNextBillId(req, res) {
+        try {
+            const { Sequelize } = require('sequelize');
+
+            // Get max bill_id from StudentFees
+            const sfMax = await StudentFees.findOne({
+                attributes: [[Sequelize.fn('MAX', Sequelize.cast(Sequelize.col('bill_id'), 'UNSIGNED')), 'maxId']],
+                raw: true
+            });
+
+            // Get max bill_id from PaymentTransaction
+            const ptMax = await PaymentTransaction.findOne({
+                attributes: [[Sequelize.fn('MAX', Sequelize.cast(Sequelize.col('bill_id'), 'UNSIGNED')), 'maxId']],
+                raw: true
+            });
+
+            const sfMaxId = sfMax?.maxId ? parseInt(sfMax.maxId, 10) : 0;
+            const ptMaxId = ptMax?.maxId ? parseInt(ptMax.maxId, 10) : 0;
+
+            const nextId = Math.max(sfMaxId, ptMaxId) + 1;
+            const formatted = String(nextId).padStart(5, '0');
+
+            return res.status(200).json({ success: true, next_bill_id: formatted });
+        } catch (error) {
+            console.error('Error getting next bill ID:', error);
+            return res.status(500).json({ success: false, message: 'Internal server error' });
         }
     }
 }

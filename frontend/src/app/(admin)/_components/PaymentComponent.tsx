@@ -4,10 +4,11 @@
 import React, { useState, useEffect } from 'react'
 import { FaEllipsisH } from 'react-icons/fa'
 import { toast } from 'react-toastify'
-import { addPayment, searchPayment, syncPayments } from '@/service/adminRoutes'
+import { addPayment, searchPayment, syncPayments, getNextBillId } from '@/service/adminRoutes'
 import { PaymentData } from '@/constants/types'
 import AddPaymentModel from './AddPaymentModel'
-import { getUserId } from '@/utils/auth'
+import BillModal from './BillModal'
+import { getUserId, getUserName } from '@/utils/auth'
 
 interface PaymentComponentProps {
   searchTerm: string;
@@ -21,6 +22,9 @@ function PaymentComponent({ searchTerm }: PaymentComponentProps) {
   const [isAddMode, setIsAddMode] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [studentId, setStudentId] = useState(null as number | null);
+  const [viewTerm, setViewTerm] = useState<string>("");
+  const [billModalOpen, setBillModalOpen] = useState(false);
+  const [billData, setBillData] = useState<any>(null);
   const [formData, setFormData] = useState({
     student: null as number | null,
     registerNo: "",
@@ -64,16 +68,55 @@ function PaymentComponent({ searchTerm }: PaymentComponentProps) {
     currentPage * itemsPerPage
   );
 
-  const handleViewpay = (id: number) => {
+  const fetchNextBillId = async (): Promise<string> => {
+    try {
+      const response = await getNextBillId();
+      if (response.data.success) {
+        return response.data.next_bill_id;
+      }
+    } catch (error) {
+      console.error('Error fetching next bill ID:', error);
+    }
+    // Fallback to client-side calculation
+    let max = 0;
+    payment.forEach(p => {
+      const num = parseInt(p.bill_id, 10);
+      if (!isNaN(num) && num > max) max = num;
+    });
+    return String(max + 1).padStart(5, '0');
+  };
+
+  const handleAddClick = async () => {
+    setStudentId(null);
+    setIsAddMode(true);
+    setViewTerm("");
+    const nextId = await fetchNextBillId();
+    setFormData({
+      student: null,
+      registerNo: "",
+      user_id: getUserId(),
+      billId: nextId,
+      term: "",
+      method: "",
+      discount: 0,
+      discount_type: "full_amount",
+      payment_type: "full",
+      amount_paid: 0
+    });
+  };
+
+  const handleViewpay = async (id: number, term?: string) => {
     if (id) {
       setStudentId(id);
       setIsAddMode(true);
+      setViewTerm(term || "");
+      const nextId = await fetchNextBillId();
       setFormData({
         student: id,
         registerNo: "",
         user_id: getUserId(),
-        billId: "",
-        term: "",
+        billId: nextId,
+        term: term || "",
         method: "",
         discount: 0,
         discount_type: "full_amount",
@@ -101,23 +144,6 @@ function PaymentComponent({ searchTerm }: PaymentComponentProps) {
     }
   };
 
-  const handleAddClick = () => {
-    setStudentId(null);
-    setIsAddMode(true);
-    setFormData({
-      student: null,
-      registerNo: "",
-      user_id: getUserId(),
-      billId: "",
-      term: "",
-      method: "",
-      discount: 0,
-      discount_type: "full_amount",
-      payment_type: "full",
-      amount_paid: 0
-    });
-  };
-
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value, type } = e.target;
     const checked = (e.target as HTMLInputElement).checked;
@@ -128,7 +154,42 @@ function PaymentComponent({ searchTerm }: PaymentComponentProps) {
     }));
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handlePrintPastBill = (tx: any, paymentItem: any, studentData: any, serviceChargeFromModal: number = 250) => {
+    const cashierName = getUserName() || 'Admin';
+    // A transaction is for a partial payment if the parent fee record status is not 'paid'
+    const parentStatus = paymentItem.status?.toLowerCase();
+    const isPartialReceipt = parentStatus === 'partial paid' || parentStatus === 'partial';
+    
+    // Check if this transaction is the FIRST transaction for this term
+    let isArrears = false;
+    if (paymentItem.transactions && paymentItem.transactions.length > 0) {
+      // Find the first transaction (lowest ID)
+      const firstTx = paymentItem.transactions.reduce((min: any, t: any) => (t.id < min.id ? t : min), paymentItem.transactions[0]);
+      isArrears = tx.id !== firstTx.id;
+    } else {
+      isArrears = false;
+    }
+
+    // CM No. uses the transaction's auto-increment id (not bill_id)
+    const cmNo = tx.id ? String(tx.id).padStart(5, '0') : (tx.bill_id || paymentItem.bill_id);
+    setBillData({
+      studentName: `${studentData.first_name} ${studentData.last_name}`,
+      studentId: studentData.register_no,
+      amountPaid: Number(tx.amount_paid) || 0,
+      term: paymentItem.term,
+      className: studentData.class_name || '',
+      cashier: cashierName,
+      paymentMethod: tx.method || paymentItem.method,
+      cmNo: cmNo,
+      isPartial: isPartialReceipt,
+      isArrears: isArrears,
+      serviceCharge: serviceChargeFromModal,
+      payedDate: tx.payed_date || paymentItem.payed_date || null,
+    });
+    setBillModalOpen(true);
+  };
+
+  const handleSubmit = async (e: React.FormEvent, discountedAmount: number = 0, actualPayAmount: number = 0, serviceCharge: number = 0) => {
     e.preventDefault();
     setIsSubmitting(true);
 
@@ -137,8 +198,43 @@ function PaymentComponent({ searchTerm }: PaymentComponentProps) {
         const response = await addPayment(formData);
         if (response.data.success) {
           toast.success(response.data.message || 'payment added successfully');
+          
+          // Generate Bill Data
+          const cashierName = getUserName() || 'Admin';
+          
+          // Try to find student in list for name, or default
+          let sName = formData.registerNo;
+          const foundPay = payment.find(p => p.studentTFees?.id === formData.student || p.studentTFees?.register_no === formData.registerNo);
+          if (foundPay) {
+             sName = `${foundPay.studentTFees.first_name} ${foundPay.studentTFees.last_name}`;
+          }
+
+          // Use actualPayAmount (passed from modal) which correctly reflects:
+          // - partial/arrears: the user-entered amount
+          // - full payment on existing partial-paid term: only the remaining arrears balance
+          // - full payment on new term: the full discounted fee
+          const billAmount = actualPayAmount || discountedAmount || Number(formData.amount_paid) || 0;
+
+          // CM No. will be updated after we know the transaction id; use billId as fallback
+          setBillData({
+              studentName: sName,
+              studentId: formData.registerNo || foundPay?.studentTFees?.register_no || '',
+              amountPaid: billAmount,
+              term: formData.term,
+              className: (foundPay as any)?.studentTFees?.classStudent?.name || '',
+              cashier: cashierName,
+              paymentMethod: formData.method,
+              cmNo: formData.billId,
+              isPartial: formData.payment_type === 'partial',
+              isArrears: formData.payment_type === 'arrears',
+              serviceCharge: serviceCharge,
+              payedDate: new Date().toISOString(),
+          });
+          
           fetchPayments();
           setIsAddMode(false);
+          setBillModalOpen(true);
+
           setFormData({
             student: null as number | null,
             registerNo: "",
@@ -266,7 +362,7 @@ function PaymentComponent({ searchTerm }: PaymentComponentProps) {
                       )}
                     </td>
                     <td className='px-4 py-2 flex items-center justify-center whitespace-nowrap text-right text-sm font-medium'>
-                      <button title='view' className='text-black text-lg font-bold' onClick={() => handleViewpay(pay.studentTFees.id)}>
+                      <button title='view' className='text-black text-lg font-bold' onClick={() => handleViewpay(pay.studentTFees.id, pay.term)}>
                         <FaEllipsisH />
                       </button>
                     </td>
@@ -323,6 +419,14 @@ function PaymentComponent({ searchTerm }: PaymentComponentProps) {
         handleInputChange={handleInputChange}
         isAddMode={isAddMode}
         studentId={studentId}
+        lockedTerm={viewTerm}
+        onPrintBill={handlePrintPastBill}
+      />
+
+      <BillModal 
+        isOpen={billModalOpen}
+        onClose={() => setBillModalOpen(false)}
+        billData={billData}
       />
 
     </div>

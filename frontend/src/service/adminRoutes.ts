@@ -69,6 +69,7 @@ export const addPayment = (data: PaymentForm) => API.post('/admin/addPayment', d
 export const searchPayment = (data: {searchTerm : string}) => API.post('/admin/searchPayment', data);
 export const getPayment = (id: number | null) => API.get(`/admin/getPayment/${id}`);
 export const syncPayments = () => API.post('/admin/payments/sync');
+export const getNextBillId = () => API.get('/admin/getNextBillId');
 
 //Notifications Routes
 export const getNotifications = (id: number) => API.get(`/admin/getNotifications/${id}`);
@@ -79,3 +80,9 @@ export const addTermConfig = (data: TermConfigForm) => API.post('/admin/addTermC
 export const getTermConfigs = (data: {searchTerm : string}) => API.post('/admin/getTermConfigs', data);
 export const editTermConfig = (data: TermConfigForm, id: number) => API.put(`/admin/editTermConfig/${id}`, data);
 export const deleteTermConfig = (id: number) => API.delete(`/admin/deleteTermConfig/${id}`);
+
+//User Management Routes (superadmin only)
+export const getAllAdmins = () => API.get('/admin/users');
+export const createAdminUser = (data: { username: string; email: string; password: string; permissions: Record<string, boolean> }) => API.post('/admin/users/create', data);
+export const updateAdminPermissions = (id: number, permissions: Record<string, boolean>) => API.put(`/admin/users/${id}/permissions`, { permissions });
+export const deleteAdminUser = (id: number) => API.delete(`/admin/users/${id}`);
